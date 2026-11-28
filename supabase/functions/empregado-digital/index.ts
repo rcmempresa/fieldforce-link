@@ -294,7 +294,7 @@ Deno.serve(async (req) => {
         const unassigned = p.unassigned === true || p.unassigned === "true";
         const clientJoin = clientSearch ? "client:profiles!work_orders_client_id_fkey!inner(id, name, company_name)" : "client:profiles!work_orders_client_id_fkey(id, name, company_name)";
         let q = db.from("work_orders")
-          .select(`id, reference, title, status, priority, service_type, scheduled_date, needs_scheduling, is_after_hours, total_hours, address, ${clientJoin}, work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name))`)
+          .select(`id, reference, title, status, priority, service_type, scheduled_date, needs_scheduling, is_after_hours, total_hours, address, missing_material_since, missing_material_note, ${clientJoin}, work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name))`)
           .order("scheduled_date", { ascending: false, nullsFirst: false })
           .limit(limit);
         const priority = str(p.priority, 30);
@@ -327,6 +327,10 @@ Deno.serve(async (req) => {
         if (serviceType) q = q.eq("service_type", serviceType);
         const status = str(p.status, 30);
         if (status) q = q.eq("status", status);
+        // filtro por falta de material
+        const mm = bool(p.missing_material);
+        if (mm === true) q = q.not("missing_material_since", "is", null);
+        else if (mm === false) q = q.is("missing_material_since", null);
         // filtro por motivo de pausa (via time_entries, onde a coluna pause_reason existe)
         const pauseReason = str(p.pause_reason, 30);
         if (pauseReason) {
