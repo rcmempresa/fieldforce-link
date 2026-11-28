@@ -327,6 +327,18 @@ Deno.serve(async (req) => {
         if (serviceType) q = q.eq("service_type", serviceType);
         const status = str(p.status, 30);
         if (status) q = q.eq("status", status);
+        // filtro por motivo de pausa (via time_entries, onde a coluna pause_reason existe)
+        const pauseReason = str(p.pause_reason, 30);
+        if (pauseReason) {
+          const { data: teRows, error: teErr } = await db.from("time_entries")
+            .select("work_order_id")
+            .eq("pause_reason", pauseReason)
+            .limit(1000);
+          if (teErr) throw teErr;
+          const prWoIds = [...new Set((teRows ?? []).map((t: any) => t.work_order_id).filter(Boolean))];
+          if (!prWoIds.length) return json({ data: [], count: 0 });
+          q = q.in("id", prWoIds);
+        }
         const date = str(p.scheduled_date, 10);
         const from = str(p.date_from, 10), to = str(p.date_to, 10);
         if (date) {
