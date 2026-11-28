@@ -1339,6 +1339,7 @@ export type Database = {
         | "awaiting_approval"
         | "invoiced"
         | "awaiting_purchase_order"
+        | "paused"
       work_regime: "labor" | "after"
     }
     CompositeTypes: {
@@ -1493,6 +1494,7 @@ export const Constants = {
         "awaiting_approval",
         "invoiced",
         "awaiting_purchase_order",
+        "paused",
       ],
       work_regime: ["labor", "after"],
     },
