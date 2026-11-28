@@ -339,6 +339,18 @@ Deno.serve(async (req) => {
           if (!prWoIds.length) return json({ data: [], count: 0 });
           q = q.in("id", prWoIds);
         }
+        // filtro por estado do técnico na OT (work_order_assignments.tecnico_status)
+        const tecnicoStatus = str(p.tecnico_status, 30);
+        if (tecnicoStatus) {
+          const { data: asgRows, error: asgErr } = await db.from("work_order_assignments")
+            .select("work_order_id")
+            .eq("tecnico_status", tecnicoStatus)
+            .limit(5000);
+          if (asgErr) throw asgErr;
+          const tsWoIds = [...new Set((asgRows ?? []).map((a: any) => a.work_order_id).filter(Boolean))];
+          if (!tsWoIds.length) return json({ data: [], count: 0 });
+          q = q.in("id", tsWoIds);
+        }
         const date = str(p.scheduled_date, 10);
         const from = str(p.date_from, 10), to = str(p.date_to, 10);
         if (date) {
