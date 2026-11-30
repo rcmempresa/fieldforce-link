@@ -656,7 +656,7 @@ test("disponibilidade_equipa flags who is unavailable today", async () => {
   const today = new Date().toISOString().slice(0, 10);
   fixtures.user_roles = [{ user_id: "a", role: "employee" }];
   fixtures.profiles = [{ id: "a", name: "Ana" }];
-  fixtures.profile_unavailabilities = [{ user_id: "a", reason: "baixa", start_date: today, end_date: today }];
+  fixtures.profile_unavailabilities = [{ user_id: "a", reason: "baixa", start_date: today, end_date: today, status: "approved" }];
   const { body } = await request("disponibilidade_equipa");
   expect(body.data[0].unavailable_today).toBe(true);
   expect(body.data[0].unavailable_reason).toBe("baixa");
@@ -664,7 +664,7 @@ test("disponibilidade_equipa flags who is unavailable today", async () => {
 test("atribuir_tecnico_ot warns on unavailable day and assigns with force", async () => {
   fixtures.work_orders = [{ id: "wo1", reference: "WO-2026-0001", scheduled_date: "2026-12-03T09:00:00Z" }];
   fixtures.profiles = [{ id: TECH, name: "Nuno" }];
-  fixtures.profile_unavailabilities = [{ user_id: TECH, reason: "ferias", start_date: "2026-12-01", end_date: "2026-12-05" }];
+  fixtures.profile_unavailabilities = [{ user_id: TECH, reason: "ferias", start_date: "2026-12-01", end_date: "2026-12-05", status: "approved" }];
   const warn = await request("atribuir_tecnico_ot", { reference: "0001", tecnico_nome: "Nuno" });
   expect(warn.status).toBe(409);
   expect(warn.body).toMatchObject({ warning: true, assigned: false, technician: "Nuno", reason: "ferias" });
@@ -714,4 +714,11 @@ test("criar_funcionario deletes the account when persistence fails", async () =>
   failingTable = "profiles";
   expect((await request("criar_funcionario", { name: "Joao Tec", email: "joao@x.pt" })).status).toBe(500);
   expect(authCalls.map(c => c.method)).toContain("deleteUser");
+});
+test("pending unavailability requests do not block assignment", async () => {
+  fixtures.work_orders = [{ id: "wo1", reference: "WO-2026-0001", scheduled_date: "2026-12-03T09:00:00Z" }];
+  fixtures.profiles = [{ id: TECH, name: "Nuno" }];
+  fixtures.profile_unavailabilities = [{ user_id: TECH, reason: "ferias", start_date: "2026-12-01", end_date: "2026-12-05", status: "pending" }];
+  const res = await request("atribuir_tecnico_ot", { reference: "0001", tecnico_nome: "Nuno" });
+  expect(res.status).toBe(200);
 });

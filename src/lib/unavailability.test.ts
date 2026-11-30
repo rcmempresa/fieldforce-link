@@ -43,3 +43,18 @@ describe("blockedTechsMessage", () => {
     expect(blockedTechsMessage(list, ["e"], "2026-12-02", name)).toBeNull();
   });
 });
+
+describe("pending requests", () => {
+  it("only approved unavailabilities block a technician", async () => {
+    const { findBlock, blockedUserIds } = await import("./unavailability");
+    const base = { reason: "ferias" as const, notes: null, start_date: "2026-12-01", end_date: "2026-12-03" };
+    const list = [
+      { ...base, id: "1", user_id: "a", status: "pending" as const },
+      { ...base, id: "2", user_id: "b", status: "rejected" as const },
+      { ...base, id: "3", user_id: "c", status: "approved" as const },
+    ];
+    expect(findBlock(list, "a", "2026-12-02")).toBeUndefined();
+    expect(findBlock(list, "b", "2026-12-02")).toBeUndefined();
+    expect([...blockedUserIds(list, "2026-12-02")]).toEqual(["c"]);
+  });
+});

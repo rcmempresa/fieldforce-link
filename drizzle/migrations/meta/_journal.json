@@ -239,6 +239,20 @@
       "when": 1796036718645,
       "tag": "0033_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796041047225,
+      "tag": "0034_unavailability_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796041078230,
+      "tag": "0035_unavailability_notifications_unread",
+      "breakpoints": true
     }
   ]
 }

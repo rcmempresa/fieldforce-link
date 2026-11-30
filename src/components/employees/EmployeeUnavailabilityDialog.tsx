@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { PendingUnavailabilityRequests, UnavailabilityStatusBadge } from "./PendingUnavailabilityRequests";
 import { formatDate } from "@/lib/formatDate";
 import { UNAVAILABILITY_REASONS, notifyUnavailabilityChanged, reasonInfo, toDay, type Unavailability, type UnavailabilityReason } from "@/lib/unavailability";
 
@@ -20,9 +21,13 @@ interface Props {
   initialEmployeeId?: string;
   unavailabilities: Unavailability[];
   onChanged: () => void;
+  /** Employee requesting own days: rows are created as pending for manager approval. */
+  selfRequest?: boolean;
+  /** Pending requests shown with approve/reject (manager view). */
+  pending?: Unavailability[];
 }
 
-export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, initialEmployeeId, unavailabilities, onChanged }: Props) {
+export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, initialEmployeeId, unavailabilities, onChanged, selfRequest, pending = [] }: Props) {
   const { toast } = useToast();
   const [employeeId, setEmployeeId] = useState(initialEmployeeId ?? "");
   const [start, setStart] = useState("");
@@ -53,6 +58,7 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
     const { error } = await supabase.from("profile_unavailabilities").insert(ranges.map((rg) => ({
       user_id: current, ...rg, reason,
       notes: notes.trim() || null, created_by: user?.id ?? null,
+      ...(selfRequest ? { status: "pending" } : {}),
     })));
     setSaving(false);
     if (error) {
@@ -60,7 +66,7 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
       return;
     }
     setStart(""); setEnd(""); setDays([]); setNotes(""); setReason("ferias");
-    toast({ title: "Indisponibilidade adicionada" });
+    toast({ title: selfRequest ? "Pedido enviado ao gerente" : "Indisponibilidade adicionada" });
     notifyUnavailabilityChanged();
     onChanged();
   };
@@ -78,9 +84,9 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Indisponibilidades</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{selfRequest ? "Pedir dias bloqueados" : "Indisponibilidades"}</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          <div className="space-y-1">
+          {!selfRequest && <div className="space-y-1">
             <Label>Funcionário</Label>
             <Select value={current} onValueChange={setEmployeeId}>
               <SelectTrigger><SelectValue placeholder="Selecionar funcionário" /></SelectTrigger>
@@ -88,7 +94,7 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
                 {employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}
               </SelectContent>
             </Select>
-          </div>
+          </div>}
           <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
             <Button type="button" size="sm" variant={mode === "range" ? "default" : "ghost"} onClick={() => setMode("range")}>De um dia a outro</Button>
             <Button type="button" size="sm" variant={mode === "days" ? "default" : "ghost"} onClick={() => setMode("days")}>Dias específicos</Button>
@@ -116,10 +122,13 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
             </Select>
           </div>
           <div className="space-y-1"><Label>Notas (opcional)</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={2} /></div>
-          <Button onClick={add} disabled={saving} className="w-full">{mode === "days" ? "Bloquear dias" : "Adicionar período"}</Button>
+          <Button onClick={add} disabled={saving} className="w-full">{selfRequest ? "Enviar pedido" : mode === "days" ? "Bloquear dias" : "Adicionar período"}</Button>
 
+          {!selfRequest && current && pending.some((u) => u.user_id === current) && (
+            <PendingUnavailabilityRequests requests={pending.filter((u) => u.user_id === current)} nameOf={() => undefined} onChanged={onChanged} />
+          )}
           <div className="space-y-2 pt-2">
-            <p className="text-sm font-medium">Períodos bloqueados</p>
+            <p className="text-sm font-medium">{selfRequest ? "Os meus pedidos e dias bloqueados" : "Períodos bloqueados"}</p>
             {!current ? <p className="text-xs text-muted-foreground">Selecione um funcionário.</p>
               : list.length === 0 ? <p className="text-xs text-muted-foreground">Sem períodos futuros.</p>
               : list.map((u) => (
@@ -127,10 +136,11 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
                   <div>
                     <p>{reasonInfo(u.reason).icon} {reasonInfo(u.reason).label}: {u.start_date === u.end_date ? formatDate(u.start_date) : `${formatDate(u.start_date)} – ${formatDate(u.end_date)}`}</p>
                     {u.notes && <p className="text-xs text-muted-foreground">{u.notes}</p>}
+                    {selfRequest && <UnavailabilityStatusBadge u={u} />}
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => remove(u.id)} aria-label="Remover">
+                  {(!selfRequest || u.status === "pending") && <Button size="sm" variant="ghost" onClick={() => remove(u.id)} aria-label="Remover">
                     <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  </Button>}
                 </div>
               ))}
           </div>

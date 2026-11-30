@@ -97,7 +97,7 @@ export default function Employees() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const todayDay = toDay(new Date());
-  const { data: unavailabilities, reload: reloadUnavailabilities } = useUnavailabilities(todayDay);
+  const { data: unavailabilities, pending: pendingUnavailabilities, reload: reloadUnavailabilities } = useUnavailabilities(todayDay);
   const [unavailOpen, setUnavailOpen] = useState(false);
   const [unavailEmployeeId, setUnavailEmployeeId] = useState<string | undefined>();
 
@@ -621,6 +621,7 @@ export default function Employees() {
             initialEmployeeId={unavailEmployeeId}
             unavailabilities={unavailabilities}
             onChanged={reloadUnavailabilities}
+            pending={pendingUnavailabilities}
           />
         )}
 

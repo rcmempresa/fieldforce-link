@@ -677,7 +677,11 @@ export type Database = {
           id: string
           notes: string | null
           reason: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
           start_date: string
+          status: string
           user_id: string
         }
         Insert: {
@@ -687,7 +691,11 @@ export type Database = {
           id?: string
           notes?: string | null
           reason?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           start_date: string
+          status?: string
           user_id: string
         }
         Update: {
@@ -697,7 +705,11 @@ export type Database = {
           id?: string
           notes?: string | null
           reason?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           start_date?: string
+          status?: string
           user_id?: string
         }
         Relationships: [
@@ -1306,6 +1318,10 @@ export type Database = {
       }
       release_assignments_for_missing_material: {
         Args: { _wo: string }
+        Returns: undefined
+      }
+      review_unavailability: {
+        Args: { _approve: boolean; _id: string; _note?: string }
         Returns: undefined
       }
       set_missing_material: {

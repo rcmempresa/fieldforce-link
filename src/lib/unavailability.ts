@@ -7,6 +7,8 @@ export interface Unavailability {
   end_date: string;
   reason: UnavailabilityReason;
   notes: string | null;
+  status?: "pending" | "approved" | "rejected";
+  review_note?: string | null;
 }
 
 export const UNAVAILABILITY_REASONS: { value: UnavailabilityReason; label: string; phrase: string; icon: string }[] = [
@@ -28,12 +30,14 @@ export const toDay = (d: Date | string) => {
 };
 
 /** First block covering `day` (inclusive range) for the user, if any. */
+export const isApproved = (u: Unavailability) => (u.status ?? "approved") === "approved";
+
 export const findBlock = (list: Unavailability[], userId: string, day: string) =>
-  list.find((u) => u.user_id === userId && u.start_date <= day && u.end_date >= day);
+  list.find((u) => isApproved(u) && u.user_id === userId && u.start_date <= day && u.end_date >= day);
 
 /** Ids of users blocked on `day` (YYYY-MM-DD). */
 export const blockedUserIds = (list: Unavailability[], day: string) =>
-  new Set(list.filter((u) => u.start_date <= day && u.end_date >= day).map((u) => u.user_id));
+  new Set(list.filter((u) => isApproved(u) && u.start_date <= day && u.end_date >= day).map((u) => u.user_id));
 
 /** Label for a technician blocked on the day, e.g. "🏖️ Férias — bloqueado", or null. */
 export const blockLabel = (list: Unavailability[], userId: string, day: string) => {
@@ -50,7 +54,7 @@ export async function getBlockedUserIds(date: Date): Promise<Set<string>> {
   const { supabase } = await import("@/integrations/supabase/client");
   const day = toDay(date);
   const { data } = await supabase.from("profile_unavailabilities")
-    .select("user_id, start_date, end_date").lte("start_date", day).gte("end_date", day);
+    .select("user_id, start_date, end_date").eq("status", "approved").lte("start_date", day).gte("end_date", day);
   return new Set((data ?? []).map((u) => u.user_id));
 }
 
@@ -78,6 +82,6 @@ export async function checkBlockedTechs(
   const day = toDay(typeof date === "string" ? new Date(date) : date);
   const { data } = await supabase.from("profile_unavailabilities")
     .select("id, user_id, start_date, end_date, reason, notes")
-    .in("user_id", ids).lte("start_date", day).gte("end_date", day);
+    .in("user_id", ids).eq("status", "approved").lte("start_date", day).gte("end_date", day);
   return blockedTechsMessage((data ?? []) as Unavailability[], ids, day, nameOf);
 }

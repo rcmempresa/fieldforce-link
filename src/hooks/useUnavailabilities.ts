@@ -2,16 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { UNAVAILABILITY_CHANGED, type Unavailability } from "@/lib/unavailability";
 
-/** Unavailabilities that end on or after `fromDay` (YYYY-MM-DD); reloads on changes and window focus. */
+/** Approved unavailabilities (`data`), all rows (`all`) and pending requests, that end on or after `fromDay` (YYYY-MM-DD); reloads on changes and window focus. */
 export function useUnavailabilities(fromDay?: string) {
-  const [data, setData] = useState<Unavailability[]>([]);
+  const [all, setAll] = useState<Unavailability[]>([]);
   const reload = useCallback(async () => {
     let q = supabase.from("profile_unavailabilities")
-      .select("id, user_id, start_date, end_date, reason, notes")
+      .select("id, user_id, start_date, end_date, reason, notes, status, review_note")
       .order("start_date", { ascending: true }).limit(1000);
     if (fromDay) q = q.gte("end_date", fromDay);
     const { data } = await q;
-    setData((data ?? []) as Unavailability[]);
+    setAll((data ?? []) as Unavailability[]);
   }, [fromDay]);
   useEffect(() => {
     reload();
@@ -29,5 +29,8 @@ export function useUnavailabilities(fromDay?: string) {
       supabase.removeChannel(channel);
     };
   }, [reload]);
-  return { data, reload };
+  // Only approved blocks count as busy; pending/rejected are requests.
+  const data = all.filter((u) => (u.status ?? "approved") === "approved");
+  const pending = all.filter((u) => u.status === "pending");
+  return { data, all, pending, reload };
 }

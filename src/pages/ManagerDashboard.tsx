@@ -1,3 +1,4 @@
+import { ManagerUnavailabilityRequests } from "@/components/employees/ManagerUnavailabilityRequests";
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { checkBlockedTechs } from "@/lib/unavailability";
 import { reasonInfo, findBlock, toDay as toDayKey } from "@/lib/unavailability";
@@ -1087,6 +1088,7 @@ export default function ManagerDashboard() {
             Acompanhe as métricas principais e gerencie as operações
           </p>
         </div>
+        <ManagerUnavailabilityRequests />
 
         <ContractDecisions />
 

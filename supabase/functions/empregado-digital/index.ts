@@ -593,7 +593,7 @@ Deno.serve(async (req) => {
         const data = [...groups.values()].sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "pt-PT"));
         const today = new Date().toISOString().slice(0, 10);
         const { data: unavail, error: unavailErr } = await db.from("profile_unavailabilities")
-          .select("user_id, reason").lte("start_date", today).gte("end_date", today);
+          .select("user_id, reason").eq("status", "approved").lte("start_date", today).gte("end_date", today);
         if (unavailErr) throw unavailErr;
         const unavailMap = new Map((unavail ?? []).map((u: any) => [u.user_id, u.reason]));
         const dataWithUnavail = data.map((t) => ({ ...t,
@@ -607,7 +607,7 @@ Deno.serve(async (req) => {
         if (userId && !isUuid(userId)) return json({ error: "user_id inválido" }, 400);
         if ((from && !isDate(from)) || (to && !isDate(to))) return json({ error: "Datas devem ser YYYY-MM-DD" }, 400);
         let q = db.from("profile_unavailabilities")
-          .select("id, user_id, start_date, end_date, reason, notes, profiles!profile_unavailabilities_user_id_fkey(name)")
+          .select("id, user_id, start_date, end_date, reason, notes, status, profiles!profile_unavailabilities_user_id_fkey(name)")
           .order("start_date", { ascending: true }).limit(200);
         if (userId) q = q.eq("user_id", userId);
         if (from) q = q.gte("end_date", from);
@@ -793,7 +793,7 @@ case "horas_por_cliente": {
           if (otDate?.scheduled_date) {
             const woDay = String(otDate.scheduled_date).slice(0, 10);
             const { data: blocks, error: blockErr } = await db.from("profile_unavailabilities")
-              .select("reason").eq("user_id", tecnicoId).lte("start_date", woDay).gte("end_date", woDay).limit(1);
+              .select("reason").eq("user_id", tecnicoId).eq("status", "approved").lte("start_date", woDay).gte("end_date", woDay).limit(1);
             if (blockErr) throw blockErr;
             const block = blocks?.[0] as any;
             if (block) {
