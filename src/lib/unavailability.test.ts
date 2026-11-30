@@ -32,3 +32,14 @@ describe("blockLabel", () => {
     expect(blockLabel(list, "b", "2026-12-02")).toBeNull();
   });
 });
+
+describe("blockedTechsMessage", () => {
+  it("names the first chosen technician blocked on the day and ignores free days", async () => {
+    const { blockedTechsMessage } = await import("./unavailability");
+    const list = [{ id: "1", user_id: "d", start_date: "2026-12-01", end_date: "2026-12-03", reason: "ferias" as const, notes: null }];
+    const name = (id: string) => ({ d: "Duarte", e: "Eduardo" } as Record<string, string>)[id];
+    expect(blockedTechsMessage(list, ["e", "d"], "2026-12-02", name)).toBe("Duarte está em férias nesse dia — escolha outro técnico ou outra data.");
+    expect(blockedTechsMessage(list, ["d"], "2026-12-04", name)).toBeNull();
+    expect(blockedTechsMessage(list, ["e"], "2026-12-02", name)).toBeNull();
+  });
+});

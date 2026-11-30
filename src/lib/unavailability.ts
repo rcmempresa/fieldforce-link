@@ -53,3 +53,31 @@ export async function getBlockedUserIds(date: Date): Promise<Set<string>> {
     .select("user_id, start_date, end_date").lte("start_date", day).gte("end_date", day);
   return new Set((data ?? []).map((u) => u.user_id));
 }
+
+/** Event fired after unavailabilities change so open pages reload them. */
+export const UNAVAILABILITY_CHANGED = "unavailability-changed";
+export const notifyUnavailabilityChanged = () => window.dispatchEvent(new Event(UNAVAILABILITY_CHANGED));
+
+/** Message for the first chosen technician blocked on `day`, or null. */
+export const blockedTechsMessage = (
+  list: Unavailability[], ids: string[], day: string, nameOf: (id: string) => string | undefined,
+) => {
+  for (const id of ids) {
+    const b = findBlock(list, id, day);
+    if (b) return `${nameOf(id) || "Técnico"} está ${reasonInfo(b.reason).phrase} nesse dia — escolha outro técnico ou outra data.`;
+  }
+  return null;
+};
+
+/** Fresh check against the database before saving an OT with date + technicians. */
+export async function checkBlockedTechs(
+  date: string | Date | null | undefined, ids: string[], nameOf: (id: string) => string | undefined,
+): Promise<string | null> {
+  if (!date || ids.length === 0) return null;
+  const { supabase } = await import("@/integrations/supabase/client");
+  const day = toDay(typeof date === "string" ? new Date(date) : date);
+  const { data } = await supabase.from("profile_unavailabilities")
+    .select("id, user_id, start_date, end_date, reason, notes")
+    .in("user_id", ids).lte("start_date", day).gte("end_date", day);
+  return blockedTechsMessage((data ?? []) as Unavailability[], ids, day, nameOf);
+}

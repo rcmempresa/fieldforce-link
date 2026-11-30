@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/formatDate";
-import { UNAVAILABILITY_REASONS, reasonInfo, toDay, type Unavailability, type UnavailabilityReason } from "@/lib/unavailability";
+import { UNAVAILABILITY_REASONS, notifyUnavailabilityChanged, reasonInfo, toDay, type Unavailability, type UnavailabilityReason } from "@/lib/unavailability";
 
 interface Props {
   open: boolean;
@@ -61,6 +61,7 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
     }
     setStart(""); setEnd(""); setDays([]); setNotes(""); setReason("ferias");
     toast({ title: "Indisponibilidade adicionada" });
+    notifyUnavailabilityChanged();
     onChanged();
   };
 
@@ -70,6 +71,7 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
       toast({ title: "Erro ao remover", description: error.message, variant: "destructive" });
       return;
     }
+    notifyUnavailabilityChanged();
     onChanged();
   };
 

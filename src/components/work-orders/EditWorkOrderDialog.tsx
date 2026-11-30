@@ -1,3 +1,4 @@
+import { checkBlockedTechs } from "@/lib/unavailability";
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { UnavailabilityWarning } from "@/components/employees/UnavailabilityWarning";
 import { useState, useEffect } from "react";
@@ -165,6 +166,12 @@ export function EditWorkOrderDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const blockedMsg = await checkBlockedTechs(formData.scheduled_date, assignedIds, (id) => employees.find((e) => e.id === id)?.name);
+    if (blockedMsg) {
+      toast({ title: "Técnico bloqueado", description: blockedMsg, variant: "destructive" });
+      return;
+    }
 
     // Verificar overbooking
     if (

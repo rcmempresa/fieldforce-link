@@ -1,3 +1,4 @@
+import { checkBlockedTechs } from "@/lib/unavailability";
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { UnavailabilityWarning } from "@/components/employees/UnavailabilityWarning";
 import { useState, useEffect } from "react";
@@ -217,6 +218,12 @@ export function CreateWorkOrderDialog({
 
     if (!generatedTitle.trim()) {
       toast({ title: "Falta o equipamento", description: "Selecione um equipamento ou indique o assunto.", variant: "destructive" });
+      return;
+    }
+
+    const blockedMsg = await checkBlockedTechs(formData.scheduled_date, formData.employee_ids, (id) => employees.find((e) => e.id === id)?.name);
+    if (blockedMsg) {
+      toast({ title: "Técnico bloqueado", description: blockedMsg, variant: "destructive" });
       return;
     }
 

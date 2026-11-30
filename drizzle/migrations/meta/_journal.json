@@ -232,6 +232,13 @@
       "when": 1795707709817,
       "tag": "0032_assignment_technician_status",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796036718645,
+      "tag": "0033_migration",
+      "breakpoints": true
     }
   ]
 }

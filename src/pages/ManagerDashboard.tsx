@@ -1,4 +1,5 @@
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
+import { checkBlockedTechs } from "@/lib/unavailability";
 import { reasonInfo, findBlock, toDay as toDayKey } from "@/lib/unavailability";
 import { ContractDecisions } from "@/components/contracts/ContractDecisions";
 import { formatDate, formatDateTime } from "@/lib/formatDate";
@@ -567,6 +568,11 @@ export default function ManagerDashboard() {
       toast({ title: "Erro", description: "Selecione uma data e hora", variant: "destructive" });
       return;
     }
+    const blockedMsg = await checkBlockedTechs(scheduledDate, orderTechs[requestId] ?? [], (id) => employees.find((e) => e.id === id)?.name);
+    if (blockedMsg) {
+      toast({ title: "Técnico bloqueado", description: blockedMsg, variant: "destructive" });
+      return;
+    }
 
     const { data: workOrderData } = await supabase
       .from("work_orders")
@@ -896,6 +902,12 @@ export default function ManagerDashboard() {
         description: "Escolhe data e técnico para aprovar. Para aprovar sem data usa «Marcar como Pendente».",
         variant: "destructive",
       });
+      return;
+    }
+
+    const blockedMsg = await checkBlockedTechs(scheduledDate, orderTechs[requestId] ?? [], (id) => employees.find((e) => e.id === id)?.name);
+    if (blockedMsg) {
+      toast({ title: "Técnico bloqueado", description: blockedMsg, variant: "destructive" });
       return;
     }
 
@@ -1382,6 +1394,7 @@ export default function ManagerDashboard() {
                           setScheduledDates({ ...scheduledDates, [request.id]: v })
                         }
                         excludeWorkOrderId={request.id}
+                        blockedUserIds={orderTechs[request.id] ?? []}
                       />
 
                       {scheduledDates[request.id] && employees.length > 0 && (() => {
@@ -1402,9 +1415,9 @@ export default function ManagerDashboard() {
                                 return (
                                   <Badge
                                     key={emp.id}
-                                    variant={isBusy ? "secondary" : "default"}
+                                    variant={isBusy || blockedTxt ? "secondary" : "default"}
                                     className={
-                                      isBusy
+                                      isBusy || blockedTxt
                                         ? "opacity-60 line-through"
                                         : "bg-accent text-accent-foreground"
                                     }

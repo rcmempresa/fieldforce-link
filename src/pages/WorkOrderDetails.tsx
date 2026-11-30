@@ -1,3 +1,4 @@
+import { checkBlockedTechs } from "@/lib/unavailability";
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { equipmentSpecsText } from "@/components/equipments/EquipmentFormFields";
 import { formatDate, formatDateTime } from "@/lib/formatDate";
@@ -403,6 +404,12 @@ export default function WorkOrderDetails() {
         description: "Este funcionário já está atribuído",
         variant: "destructive",
       });
+      return;
+    }
+
+    const blockedMsg = await checkBlockedTechs(workOrder?.scheduled_date, [selectedEmployee], (id) => employees.find((e) => e.id === id)?.name);
+    if (blockedMsg) {
+      toast({ title: "Técnico bloqueado", description: blockedMsg, variant: "destructive" });
       return;
     }
 

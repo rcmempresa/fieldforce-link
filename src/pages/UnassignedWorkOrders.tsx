@@ -1,3 +1,4 @@
+import { checkBlockedTechs } from "@/lib/unavailability";
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -158,6 +159,11 @@ export default function UnassignedWorkOrders() {
     const userIds = picked[orderId] || [];
     const date = dates[orderId];
     if (!userIds.length && !date) return;
+    const blockedMsg = await checkBlockedTechs(date, userIds, (id) => employees.find((e) => e.id === id)?.name);
+    if (blockedMsg) {
+      toast({ title: "Técnico bloqueado", description: blockedMsg, variant: "destructive" });
+      return;
+    }
     setSaving(orderId);
 
     let result: DateResult = "unchanged";
