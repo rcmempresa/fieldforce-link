@@ -253,6 +253,13 @@
       "when": 1796041078230,
       "tag": "0035_unavailability_notifications_unread",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796049268844,
+      "tag": "0036_employees_edit_pending_unavailability",
+      "breakpoints": true
     }
   ]
 }

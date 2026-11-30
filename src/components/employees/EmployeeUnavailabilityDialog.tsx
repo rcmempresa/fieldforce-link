@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,9 +37,45 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
   const [saving, setSaving] = useState(false);
   const [mode, setMode] = useState<"range" | "days">("range");
   const [days, setDays] = useState<Date[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const current = employeeId || initialEmployeeId || "";
-  const list = unavailabilities.filter((u) => u.user_id === current);
+  const list = [...unavailabilities, ...pending.filter((p) => !unavailabilities.some((u) => u.id === p.id))]
+    .filter((u) => u.user_id === current);
+
+  const resetForm = () => { setStart(""); setEnd(""); setDays([]); setNotes(""); setReason("ferias"); setEditingId(null); };
+
+  const startEdit = (u: Unavailability) => {
+    setEditingId(u.id); setMode("range"); setStart(u.start_date); setEnd(u.end_date);
+    setReason(u.reason as UnavailabilityReason); setNotes(u.notes ?? "");
+  };
+
+  /** Warn (without blocking) about open OTs of this technician scheduled inside the new period. */
+  const warnConflicts = async (userId: string, from: string, to: string) => {
+    const { data } = await supabase.from("work_order_assignments")
+      .select("work_orders!inner(reference, scheduled_date, status)")
+      .eq("user_id", userId)
+      .gte("work_orders.scheduled_date", `${from}T00:00:00`)
+      .lte("work_orders.scheduled_date", `${to}T23:59:59`)
+      .not("work_orders.status", "in", "(completed,invoiced,awaiting_purchase_order,cancelled)");
+    const refs = (data ?? []).map((r: any) => r.work_orders?.reference).filter(Boolean);
+    if (refs.length) toast({ title: "Atenção: já tem OTs nesses dias", description: refs.join(", ") });
+  };
+
+  const saveEdit = async () => {
+    if (!editingId || !start || !end) { toast({ title: "Preencha as datas", variant: "destructive" }); return; }
+    if (end < start) { toast({ title: "A data de fim tem de ser igual ou posterior ao início", variant: "destructive" }); return; }
+    setSaving(true);
+    const { error } = await supabase.from("profile_unavailabilities")
+      .update({ start_date: start, end_date: end, reason, notes: notes.trim() || null }).eq("id", editingId);
+    setSaving(false);
+    if (error) { toast({ title: "Erro ao guardar", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Alteração guardada" });
+    await warnConflicts(current, start, end);
+    resetForm();
+    notifyUnavailabilityChanged();
+    onChanged();
+  };
 
   const add = async () => {
     const ranges = mode === "days"
@@ -65,7 +101,7 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
       toast({ title: "Erro ao guardar", description: error.message, variant: "destructive" });
       return;
     }
-    setStart(""); setEnd(""); setDays([]); setNotes(""); setReason("ferias");
+    resetForm();
     toast({ title: selfRequest ? "Pedido enviado ao gerente" : "Indisponibilidade adicionada" });
     notifyUnavailabilityChanged();
     onChanged();
@@ -95,10 +131,11 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
               </SelectContent>
             </Select>
           </div>}
+          {editingId ? <p className="rounded-md bg-amber-100 px-2 py-1 text-sm text-amber-900">A editar bloqueio</p> :
           <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
             <Button type="button" size="sm" variant={mode === "range" ? "default" : "ghost"} onClick={() => setMode("range")}>De um dia a outro</Button>
             <Button type="button" size="sm" variant={mode === "days" ? "default" : "ghost"} onClick={() => setMode("days")}>Dias específicos</Button>
-          </div>
+          </div>}
           {mode === "days" ? (
             <div className="space-y-1">
               <Label>Dias a bloquear {days.length > 0 && `(${days.length})`}</Label>
@@ -122,7 +159,12 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
             </Select>
           </div>
           <div className="space-y-1"><Label>Notas (opcional)</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={2} /></div>
-          <Button onClick={add} disabled={saving} className="w-full">{selfRequest ? "Enviar pedido" : mode === "days" ? "Bloquear dias" : "Adicionar período"}</Button>
+          {editingId ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" onClick={resetForm} disabled={saving}>Cancelar</Button>
+              <Button onClick={saveEdit} disabled={saving}>Guardar alteração</Button>
+            </div>
+          ) : <Button onClick={add} disabled={saving} className="w-full">{selfRequest ? "Enviar pedido" : mode === "days" ? "Bloquear dias" : "Adicionar período"}</Button>}
 
           {!selfRequest && current && pending.some((u) => u.user_id === current) && (
             <PendingUnavailabilityRequests requests={pending.filter((u) => u.user_id === current)} nameOf={() => undefined} onChanged={onChanged} />
@@ -136,11 +178,14 @@ export function EmployeeUnavailabilityDialog({ open, onOpenChange, employees, in
                   <div>
                     <p>{reasonInfo(u.reason).icon} {reasonInfo(u.reason).label}: {u.start_date === u.end_date ? formatDate(u.start_date) : `${formatDate(u.start_date)} – ${formatDate(u.end_date)}`}</p>
                     {u.notes && <p className="text-xs text-muted-foreground">{u.notes}</p>}
-                    {selfRequest && <UnavailabilityStatusBadge u={u} />}
+                    {(selfRequest || u.status === "pending") && <UnavailabilityStatusBadge u={u} />}
                   </div>
-                  {(!selfRequest || u.status === "pending") && <Button size="sm" variant="ghost" onClick={() => remove(u.id)} aria-label="Remover">
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>}
+                  {(!selfRequest || u.status === "pending") && <div className="flex">
+                    <Button size="sm" variant="ghost" onClick={() => startEdit(u)} aria-label="Editar"><Pencil className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" onClick={() => remove(u.id)} aria-label="Remover">
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>}
                 </div>
               ))}
           </div>
