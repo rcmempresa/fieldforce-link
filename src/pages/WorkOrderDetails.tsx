@@ -1,3 +1,5 @@
+import { useBlockedLookup } from "@/hooks/useBlockedOn";
+import { hideBlocked, reasonInfo, findBlock } from "@/lib/unavailability";
 import { equipmentSpecsText } from "@/components/equipments/EquipmentFormFields";
 import { formatDate, formatDateTime } from "@/lib/formatDate";
 import { useState, useEffect } from "react";
@@ -149,6 +151,7 @@ export default function WorkOrderDetails() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployee, setSelectedEmployee] = useState<string>("");
   const [busyEmployeeIds, setBusyEmployeeIds] = useState<Set<string>>(new Set());
+  const { blockedOn, data: unavailabilities } = useBlockedLookup();
   const [overbookingConfirm, setOverbookingConfirm] = useState<{ employeeId: string; employeeName: string } | null>(null);
   
   // Equipment states
@@ -869,7 +872,7 @@ export default function WorkOrderDetails() {
                     <SelectValue placeholder="Selecionar funcionário" />
                   </SelectTrigger>
                   <SelectContent className="bg-popover z-50">
-                    {employees.map((employee) => {
+                    {hideBlocked(employees, blockedOn(workOrder?.scheduled_date)).map((employee) => {
                       const busy = busyEmployeeIds.has(employee.id);
                       return (
                         <SelectItem key={employee.id} value={employee.id}>

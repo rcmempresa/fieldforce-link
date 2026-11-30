@@ -1,3 +1,5 @@
+import { useBlockedLookup } from "@/hooks/useBlockedOn";
+import { hideBlocked, reasonInfo, findBlock } from "@/lib/unavailability";
 import { UnavailabilityWarning } from "@/components/employees/UnavailabilityWarning";
 import { useState, useEffect } from "react";
 import { uploadWorkOrderAttachments } from "@/lib/uploadWorkOrderAttachments";
@@ -62,6 +64,7 @@ export function CreateWorkOrderDialog({
   const [equipmentParts, setEquipmentParts] = useState<Record<string, UnitPart>>({});
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [busyEmployeeIds, setBusyEmployeeIds] = useState<Set<string>>(new Set());
+  const { blockedOn, data: unavailabilities } = useBlockedLookup();
   const [overbookingConfirm, setOverbookingConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
@@ -515,7 +518,7 @@ export function CreateWorkOrderDialog({
                 Pode criar a OT sem técnico — ela ficará listada em "OT Sem Técnico Atribuído" no painel do gerente.
               </p>
               <div className="border rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
-                {employees.map((employee) => {
+                {hideBlocked(employees, blockedOn(formData.scheduled_date), formData.employee_ids).map((employee) => {
                   const busy = busyEmployeeIds.has(employee.id);
                   return (
                     <label

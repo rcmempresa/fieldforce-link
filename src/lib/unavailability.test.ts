@@ -14,3 +14,13 @@ describe("findBlock", () => {
     expect(findBlock(list, "b", "2026-12-03")).toBeUndefined();
   });
 });
+
+describe("blocked technicians", () => {
+  it("are hidden from the available list unless already chosen", async () => {
+    const { blockedUserIds, hideBlocked } = await import("./unavailability");
+    const blocked = blockedUserIds(list, "2026-12-03");
+    const emps = [{ id: "a" }, { id: "b" }];
+    expect(hideBlocked(emps, blocked).map((e) => e.id)).toEqual(["b"]);
+    expect(hideBlocked(emps, blocked, ["a"]).map((e) => e.id)).toEqual(["a", "b"]);
+  });
+});

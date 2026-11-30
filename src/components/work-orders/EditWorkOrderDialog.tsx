@@ -1,3 +1,5 @@
+import { useBlockedLookup } from "@/hooks/useBlockedOn";
+import { hideBlocked, reasonInfo, findBlock } from "@/lib/unavailability";
 import { UnavailabilityWarning } from "@/components/employees/UnavailabilityWarning";
 import { useState, useEffect } from "react";
 import { uploadWorkOrderAttachments } from "@/lib/uploadWorkOrderAttachments";
@@ -66,6 +68,7 @@ export function EditWorkOrderDialog({
   const [employees, setEmployees] = useState<{ id: string; name: string }[]>([]);
   const [assignedIds, setAssignedIds] = useState<string[]>([]);
   const [busyEmployeeIds, setBusyEmployeeIds] = useState<Set<string>>(new Set());
+  const { blockedOn, data: unavailabilities } = useBlockedLookup();
   const [overbookingConfirm, setOverbookingConfirm] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
@@ -485,7 +488,7 @@ export function EditWorkOrderDialog({
             <div className="space-y-2">
               <Label>Funcionários Atribuídos</Label>
               <div className="border rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
-                {employees.map((employee) => {
+                {hideBlocked(employees, blockedOn(formData.scheduled_date), assignedIds).map((employee) => {
                   const busy = busyEmployeeIds.has(employee.id);
                   return (
                     <label

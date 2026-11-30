@@ -30,3 +30,20 @@ export const toDay = (d: Date | string) => {
 /** First block covering `day` (inclusive range) for the user, if any. */
 export const findBlock = (list: Unavailability[], userId: string, day: string) =>
   list.find((u) => u.user_id === userId && u.start_date <= day && u.end_date >= day);
+
+/** Ids of users blocked on `day` (YYYY-MM-DD). */
+export const blockedUserIds = (list: Unavailability[], day: string) =>
+  new Set(list.filter((u) => u.start_date <= day && u.end_date >= day).map((u) => u.user_id));
+
+/** Keep employees who are free on the day, plus any already chosen ones. */
+export const hideBlocked = <T extends { id: string }>(employees: T[], blocked: Set<string>, keepIds: string[] = []) =>
+  employees.filter((e) => !blocked.has(e.id) || keepIds.includes(e.id));
+
+/** Fetches users blocked on the local day of `date`. */
+export async function getBlockedUserIds(date: Date): Promise<Set<string>> {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const day = toDay(date);
+  const { data } = await supabase.from("profile_unavailabilities")
+    .select("user_id, start_date, end_date").lte("start_date", day).gte("end_date", day);
+  return new Set((data ?? []).map((u) => u.user_id));
+}

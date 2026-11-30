@@ -22,9 +22,9 @@ export function UnavailabilityWarning({ scheduledDate, selectedIds, employees }:
       {hits.map(({ id, block }) => {
         const name = employees.find((e) => e.id === id)?.name ?? "Técnico";
         return (
-          <div key={id} className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning-foreground">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-            <span>{reasonInfo(block!.reason).icon} {name} está {reasonInfo(block!.reason).phrase} nesse dia — tens a certeza?</span>
+          <div key={id} className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+            <span>{reasonInfo(block!.reason).icon} {name} está {reasonInfo(block!.reason).phrase} nesse dia — troque o técnico.</span>
           </div>
         );
       })}

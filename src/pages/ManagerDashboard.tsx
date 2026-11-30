@@ -1,3 +1,5 @@
+import { useBlockedLookup } from "@/hooks/useBlockedOn";
+import { hideBlocked, reasonInfo, findBlock, toDay as toDayKey } from "@/lib/unavailability";
 import { ContractDecisions } from "@/components/contracts/ContractDecisions";
 import { formatDate, formatDateTime } from "@/lib/formatDate";
 import { useState, useEffect } from "react";
@@ -124,6 +126,7 @@ export default function ManagerDashboard() {
   const [schedulingDates, setSchedulingDates] = useState<Record<string, string>>({});
   const [orderTechs, setOrderTechs] = useState<Record<string, string[]>>({});
   const [busyByOrder, setBusyByOrder] = useState<Record<string, Set<string>>>({});
+  const { blockedOn, data: unavailabilities } = useBlockedLookup();
   const [schedSearch, setSchedSearch] = useState("");
   const [schedPriority, setSchedPriority] = useState<string>("all");
   const [schedServiceType, setSchedServiceType] = useState<string>("all");
@@ -286,7 +289,7 @@ export default function ManagerDashboard() {
           Escolher técnicos{slotLabel && ` (slot ${slotLabel})`}
         </Label>
         <div className="flex flex-wrap gap-1.5">
-          {employees.map((emp) => {
+          {hideBlocked(employees, blockedOn(dateValue), selected).map((emp) => {
             const isBusy = busy.has(emp.id);
             const isSelected = selected.includes(emp.id);
             return (
@@ -1388,7 +1391,7 @@ export default function ManagerDashboard() {
                               {slotLabel && ` (slot ${slotLabel})`}
                             </Label>
                             <div className="flex flex-wrap gap-1.5">
-                              {employees.map((emp) => {
+                              {hideBlocked(employees, blockedOn(scheduledDates[request.id])).map((emp) => {
                                 const isBusy = busy.has(emp.id);
                                 return (
                                   <Badge
@@ -1729,6 +1732,16 @@ export default function ManagerDashboard() {
                   <h4 className="font-semibold text-lg">
                     {selectedDate ? format(selectedDate, "dd 'de' MMMM, yyyy", { locale: pt }) : "Selecione uma data"}
                   </h4>
+                  {selectedDate && (() => {
+                    const absent = employees
+                      .map((e) => ({ e, b: findBlock(unavailabilities, e.id, toDayKey(selectedDate)) }))
+                      .filter((x) => x.b);
+                    return absent.length > 0 ? (
+                      <p className="text-xs text-destructive mt-1">
+                        Ausentes: {absent.map(({ e, b }) => `${reasonInfo(b!.reason).icon} ${e.name} (${reasonInfo(b!.reason).label})`).join(", ")}
+                      </p>
+                    ) : null;
+                  })()}
                   {selectedDate && getOrdersForDate(selectedDate).length > 0 && (
                     <p className="text-xs text-muted-foreground mt-1">
                       {getOrdersForDate(selectedDate).length} {getOrdersForDate(selectedDate).length === 1 ? 'ordem agendada' : 'ordens agendadas'}

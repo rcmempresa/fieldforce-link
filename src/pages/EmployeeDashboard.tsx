@@ -1,3 +1,5 @@
+import { useUnavailabilities } from "@/hooks/useUnavailabilities";
+import { reasonInfo, toDay as toDayKey } from "@/lib/unavailability";
 import { formatDate, formatDateTime } from "@/lib/formatDate";
 import { useState, useEffect, useMemo } from "react";
 import { entryRegime, regimeLabel, WorkRegime } from "@/lib/workRegime";
@@ -87,6 +89,7 @@ export default function EmployeeDashboard() {
   });
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
+  const { data: myBlocks } = useUnavailabilities();
   const [monthlyHours, setMonthlyHours] = useState<MonthlyHours[]>([]);
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
   const [pauseDialogOpen, setPauseDialogOpen] = useState(false);
@@ -717,7 +720,9 @@ export default function EmployeeDashboard() {
                 locale={ptBR}
                 modifiers={{
                   scheduled: getDatesWithOrders(),
+                  blocked: (d: Date) => myBlocks.some((b) => b.start_date <= toDayKey(d) && b.end_date >= toDayKey(d)),
                 }}
+                modifiersClassNames={{ blocked: "bg-muted text-muted-foreground line-through" }}
                 modifiersStyles={{
                   scheduled: {
                     fontWeight: "bold",
@@ -755,6 +760,10 @@ export default function EmployeeDashboard() {
               <CardTitle>
                 Ordens para {selectedDate ? format(selectedDate, "dd 'de' MMMM", { locale: ptBR }) : ""}
               </CardTitle>
+              {selectedDate && (() => {
+                const b = myBlocks.find((x) => x.start_date <= toDayKey(selectedDate) && x.end_date >= toDayKey(selectedDate));
+                return b ? <p className="text-sm text-muted-foreground">{reasonInfo(b.reason).icon} Dia bloqueado: {reasonInfo(b.reason).label}</p> : null;
+              })()}
             </CardHeader>
             <CardContent>
               {ordersForSelectedDate.length === 0 ? (

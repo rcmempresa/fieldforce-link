@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getBlockedUserIds } from "@/lib/unavailability";
 
 /**
  * Disponibilidade baseada em SLOTS FIXOS de 2 horas (horário de Lisboa):
@@ -171,8 +172,14 @@ export async function getBusyEmployeeIds(
   employeeIds?: string[],
   excludeWorkOrderId?: string
 ): Promise<Set<string>> {
-  const busy = await getBusyEmployees(scheduledDate, employeeIds, excludeWorkOrderId);
-  return new Set(busy.map((b) => b.user_id));
+  const [busy, blocked] = await Promise.all([
+    getBusyEmployees(scheduledDate, employeeIds, excludeWorkOrderId),
+    getBlockedUserIds(scheduledDate),
+  ]);
+  const ids = new Set(busy.map((b) => b.user_id));
+  // Técnicos com dia bloqueado (férias, baixa...) contam como ocupados.
+  blocked.forEach((id) => { if (!employeeIds?.length || employeeIds.includes(id)) ids.add(id); });
+  return ids;
 }
 
 /**
