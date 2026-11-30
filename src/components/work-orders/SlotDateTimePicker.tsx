@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useUnavailabilities } from "@/hooks/useUnavailabilities";
+import { reasonInfo, toDay } from "@/lib/unavailability";
 import {
   WORK_ORDER_SLOTS,
   SlotHour,
@@ -29,6 +31,10 @@ interface SlotDateTimePickerProps {
   label?: string;
   /** Mostrar slots inline mesmo sem data escolhida? */
   compact?: boolean;
+  /** Técnicos escolhidos: os dias em que algum está bloqueado ficam indisponíveis */
+  blockedUserIds?: string[];
+  /** Nomes para o resumo dos bloqueios */
+  employeeNames?: Record<string, string>;
 }
 
 /** Decompõe string `YYYY-MM-DDTHH:mm` em Date local + slot */
@@ -61,7 +67,16 @@ export function SlotDateTimePicker({
   onChange,
   excludeWorkOrderId,
   label = "Data Agendada",
+  blockedUserIds = [],
+  employeeNames = {},
 }: SlotDateTimePickerProps) {
+  const { data: allBlocks } = useUnavailabilities(toDay(new Date()));
+  const techBlocks = allBlocks.filter((b) => blockedUserIds.includes(b.user_id));
+  const isBlockedDay = (d: Date) => {
+    const k = toDay(d);
+    return techBlocks.some((b) => b.start_date <= k && b.end_date >= k);
+  };
+  const shortDate = (s: string) => format(new Date(`${s}T12:00:00`), "d MMM", { locale: pt });
   const initial = parseValue(value);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(initial.date);
   const [selectedSlot, setSelectedSlot] = useState<SlotHour | "">(initial.slot ?? "");
@@ -133,6 +148,7 @@ export function SlotDateTimePicker({
             onMonthChange={setCalendarMonth}
             locale={pt}
             initialFocus
+            disabled={isBlockedDay}
             className={cn("p-3 pointer-events-auto")}
             modifiers={{
               hasOrders: monthOrders
@@ -146,6 +162,16 @@ export function SlotDateTimePicker({
           />
         </PopoverContent>
       </Popover>
+      {techBlocks.length > 0 && (
+        <div className="space-y-0.5 text-xs text-destructive">
+          {techBlocks.slice(0, 6).map((b) => (
+            <p key={b.id}>
+              {reasonInfo(b.reason).icon} {employeeNames[b.user_id] ?? "Técnico"} {reasonInfo(b.reason).phrase}:{" "}
+              {b.start_date === b.end_date ? shortDate(b.start_date) : `${shortDate(b.start_date)}–${shortDate(b.end_date)}`}
+            </p>
+          ))}
+        </div>
+      )}
 
       {selectedDate && (
         <div className="space-y-2">

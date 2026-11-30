@@ -35,6 +35,12 @@ export const findBlock = (list: Unavailability[], userId: string, day: string) =
 export const blockedUserIds = (list: Unavailability[], day: string) =>
   new Set(list.filter((u) => u.start_date <= day && u.end_date >= day).map((u) => u.user_id));
 
+/** Label for a technician blocked on the day, e.g. "🏖️ Férias — bloqueado", or null. */
+export const blockLabel = (list: Unavailability[], userId: string, day: string) => {
+  const b = findBlock(list, userId, day);
+  return b ? `${reasonInfo(b.reason).icon} ${reasonInfo(b.reason).label} — bloqueado` : null;
+};
+
 /** Keep employees who are free on the day, plus any already chosen ones. */
 export const hideBlocked = <T extends { id: string }>(employees: T[], blocked: Set<string>, keepIds: string[] = []) =>
   employees.filter((e) => !blocked.has(e.id) || keepIds.includes(e.id));

@@ -1,5 +1,5 @@
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
-import { hideBlocked, reasonInfo, findBlock, toDay as toDayKey } from "@/lib/unavailability";
+import { reasonInfo, findBlock, toDay as toDayKey } from "@/lib/unavailability";
 import { ContractDecisions } from "@/components/contracts/ContractDecisions";
 import { formatDate, formatDateTime } from "@/lib/formatDate";
 import { useState, useEffect } from "react";
@@ -126,7 +126,7 @@ export default function ManagerDashboard() {
   const [schedulingDates, setSchedulingDates] = useState<Record<string, string>>({});
   const [orderTechs, setOrderTechs] = useState<Record<string, string[]>>({});
   const [busyByOrder, setBusyByOrder] = useState<Record<string, Set<string>>>({});
-  const { blockedOn, data: unavailabilities } = useBlockedLookup();
+  const { blockedOn, labelFor, data: unavailabilities } = useBlockedLookup();
   const [schedSearch, setSchedSearch] = useState("");
   const [schedPriority, setSchedPriority] = useState<string>("all");
   const [schedServiceType, setSchedServiceType] = useState<string>("all");
@@ -289,15 +289,20 @@ export default function ManagerDashboard() {
           Escolher técnicos{slotLabel && ` (slot ${slotLabel})`}
         </Label>
         <div className="flex flex-wrap gap-1.5">
-          {hideBlocked(employees, blockedOn(dateValue), selected).map((emp) => {
+          {employees.map((emp) => {
             const isBusy = busy.has(emp.id);
             const isSelected = selected.includes(emp.id);
+            const blockedTxt = labelFor(emp.id, dateValue);
+            const locked = !!blockedTxt && !isSelected;
             return (
               <button
                 type="button"
                 key={emp.id}
+                disabled={locked}
+                className={locked ? "cursor-not-allowed" : ""}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (locked) return;
                   toggleTech(orderId, emp.id);
                 }}
               >
@@ -308,7 +313,7 @@ export default function ManagerDashboard() {
                   } ${isBusy && !isSelected ? "opacity-60" : ""}`}
                 >
                   {emp.name}
-                  {isBusy && " · ocupado"}
+                  {blockedTxt ? ` · ${blockedTxt}` : isBusy && " · ocupado"}
                 </Badge>
               </button>
             );
@@ -1391,8 +1396,9 @@ export default function ManagerDashboard() {
                               {slotLabel && ` (slot ${slotLabel})`}
                             </Label>
                             <div className="flex flex-wrap gap-1.5">
-                              {hideBlocked(employees, blockedOn(scheduledDates[request.id])).map((emp) => {
+                              {employees.map((emp) => {
                                 const isBusy = busy.has(emp.id);
+                                const blockedTxt = labelFor(emp.id, scheduledDates[request.id]);
                                 return (
                                   <Badge
                                     key={emp.id}
@@ -1404,7 +1410,7 @@ export default function ManagerDashboard() {
                                     }
                                   >
                                     {emp.name}
-                                    {isBusy && " · ocupado"}
+                                    {blockedTxt ? ` · ${blockedTxt}` : isBusy && " · ocupado"}
                                   </Badge>
                                 );
                               })}
@@ -1571,6 +1577,8 @@ export default function ManagerDashboard() {
 
                     <div className="rounded-md border bg-background/60 p-3">
                       <SlotDateTimePicker
+                        blockedUserIds={orderTechs[order.id] ?? []}
+                        employeeNames={Object.fromEntries(employees.map((e) => [e.id, e.name]))}
                         value={schedulingDates[order.id] || ""}
                         onChange={(v) =>
                           setSchedulingDates({ ...schedulingDates, [order.id]: v })

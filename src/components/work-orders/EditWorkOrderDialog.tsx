@@ -1,5 +1,4 @@
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
-import { hideBlocked, reasonInfo, findBlock } from "@/lib/unavailability";
 import { UnavailabilityWarning } from "@/components/employees/UnavailabilityWarning";
 import { useState, useEffect } from "react";
 import { uploadWorkOrderAttachments } from "@/lib/uploadWorkOrderAttachments";
@@ -68,7 +67,7 @@ export function EditWorkOrderDialog({
   const [employees, setEmployees] = useState<{ id: string; name: string }[]>([]);
   const [assignedIds, setAssignedIds] = useState<string[]>([]);
   const [busyEmployeeIds, setBusyEmployeeIds] = useState<Set<string>>(new Set());
-  const { blockedOn, data: unavailabilities } = useBlockedLookup();
+  const { blockedOn, labelFor, data: unavailabilities } = useBlockedLookup();
   const [overbookingConfirm, setOverbookingConfirm] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
@@ -467,6 +466,8 @@ export function EditWorkOrderDialog({
 
 
           <SlotDateTimePicker
+            blockedUserIds={assignedIds}
+            employeeNames={Object.fromEntries(employees.map((e) => [e.id, e.name]))}
             value={formData.scheduled_date}
             onChange={(value) =>
               setFormData((prev) => ({ ...prev, scheduled_date: value }))
@@ -488,21 +489,26 @@ export function EditWorkOrderDialog({
             <div className="space-y-2">
               <Label>Funcionários Atribuídos</Label>
               <div className="border rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
-                {hideBlocked(employees, blockedOn(formData.scheduled_date), assignedIds).map((employee) => {
+                {employees.map((employee) => {
                   const busy = busyEmployeeIds.has(employee.id);
+                  const blockedTxt = labelFor(employee.id, formData.scheduled_date);
+                  const locked = !!blockedTxt && !assignedIds.includes(employee.id);
                   return (
                     <label
                       key={employee.id}
-                      className="flex items-center gap-2 cursor-pointer hover:bg-muted/50 p-2 rounded"
+                      className={`flex items-center gap-2 p-2 rounded ${locked ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-muted/50"}`}
                     >
                       <input
                         type="checkbox"
+                        disabled={locked}
                         checked={assignedIds.includes(employee.id)}
                         onChange={() => toggleEmployee(employee.id)}
                         className="h-4 w-4"
                       />
                       <span className="font-medium text-sm flex-1">{employee.name}</span>
-                      {formData.scheduled_date && (
+                      {blockedTxt ? (
+                        <Badge variant="outline" className="text-[10px] py-0 h-5 text-destructive border-destructive/40">{blockedTxt}</Badge>
+                      ) : formData.scheduled_date && (
                         busy ? (
                           <Badge variant="destructive" className="text-[10px] py-0 h-5">Ocupado</Badge>
                         ) : (

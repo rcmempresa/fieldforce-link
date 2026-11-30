@@ -1,5 +1,4 @@
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
-import { hideBlocked, reasonInfo, findBlock } from "@/lib/unavailability";
 import { equipmentSpecsText } from "@/components/equipments/EquipmentFormFields";
 import { formatDate, formatDateTime } from "@/lib/formatDate";
 import { useState, useEffect } from "react";
@@ -151,7 +150,7 @@ export default function WorkOrderDetails() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployee, setSelectedEmployee] = useState<string>("");
   const [busyEmployeeIds, setBusyEmployeeIds] = useState<Set<string>>(new Set());
-  const { blockedOn, data: unavailabilities } = useBlockedLookup();
+  const { blockedOn, labelFor, data: unavailabilities } = useBlockedLookup();
   const [overbookingConfirm, setOverbookingConfirm] = useState<{ employeeId: string; employeeName: string } | null>(null);
   
   // Equipment states
@@ -872,13 +871,16 @@ export default function WorkOrderDetails() {
                     <SelectValue placeholder="Selecionar funcionário" />
                   </SelectTrigger>
                   <SelectContent className="bg-popover z-50">
-                    {hideBlocked(employees, blockedOn(workOrder?.scheduled_date)).map((employee) => {
+                    {employees.map((employee) => {
                       const busy = busyEmployeeIds.has(employee.id);
+                      const blockedTxt = labelFor(employee.id, workOrder?.scheduled_date);
                       return (
-                        <SelectItem key={employee.id} value={employee.id}>
+                        <SelectItem key={employee.id} value={employee.id} disabled={!!blockedTxt}>
                           <span className="flex items-center gap-2">
                             {employee.name}
-                            {busy ? (
+                            {blockedTxt ? (
+                              <Badge variant="outline" className="text-[10px] py-0 h-4 text-destructive border-destructive/40">{blockedTxt}</Badge>
+                            ) : busy ? (
                               <Badge variant="destructive" className="text-[10px] py-0 h-4">Ocupado</Badge>
                             ) : workOrder?.scheduled_date ? (
                               <Badge variant="secondary" className="text-[10px] py-0 h-4">Disponível</Badge>

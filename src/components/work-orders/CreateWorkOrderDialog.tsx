@@ -1,5 +1,4 @@
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
-import { hideBlocked, reasonInfo, findBlock } from "@/lib/unavailability";
 import { UnavailabilityWarning } from "@/components/employees/UnavailabilityWarning";
 import { useState, useEffect } from "react";
 import { uploadWorkOrderAttachments } from "@/lib/uploadWorkOrderAttachments";
@@ -64,7 +63,7 @@ export function CreateWorkOrderDialog({
   const [equipmentParts, setEquipmentParts] = useState<Record<string, UnitPart>>({});
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [busyEmployeeIds, setBusyEmployeeIds] = useState<Set<string>>(new Set());
-  const { blockedOn, data: unavailabilities } = useBlockedLookup();
+  const { blockedOn, labelFor, data: unavailabilities } = useBlockedLookup();
   const [overbookingConfirm, setOverbookingConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
@@ -495,6 +494,8 @@ export function CreateWorkOrderDialog({
 
 
           <SlotDateTimePicker
+            blockedUserIds={formData.employee_ids}
+            employeeNames={Object.fromEntries(employees.map((e) => [e.id, e.name]))}
             value={formData.scheduled_date}
             onChange={(value) =>
               setFormData((prev) => ({ ...prev, scheduled_date: value }))
@@ -518,21 +519,26 @@ export function CreateWorkOrderDialog({
                 Pode criar a OT sem técnico — ela ficará listada em "OT Sem Técnico Atribuído" no painel do gerente.
               </p>
               <div className="border rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
-                {hideBlocked(employees, blockedOn(formData.scheduled_date), formData.employee_ids).map((employee) => {
+                {employees.map((employee) => {
                   const busy = busyEmployeeIds.has(employee.id);
+                  const blockedTxt = labelFor(employee.id, formData.scheduled_date);
+                  const locked = !!blockedTxt && !formData.employee_ids.includes(employee.id);
                   return (
                     <label
                       key={employee.id}
-                      className="flex items-center gap-2 cursor-pointer hover:bg-muted/50 p-2 rounded"
+                      className={`flex items-center gap-2 p-2 rounded ${locked ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-muted/50"}`}
                     >
                       <input
                         type="checkbox"
+                        disabled={locked}
                         checked={formData.employee_ids.includes(employee.id)}
                         onChange={() => toggleEmployee(employee.id)}
                         className="h-4 w-4"
                       />
                       <span className="font-medium text-sm flex-1">{employee.name}</span>
-                      {formData.scheduled_date && (
+                      {blockedTxt ? (
+                        <Badge variant="outline" className="text-[10px] py-0 h-5 text-destructive border-destructive/40">{blockedTxt}</Badge>
+                      ) : formData.scheduled_date && (
                         busy ? (
                           <Badge variant="destructive" className="text-[10px] py-0 h-5">Ocupado</Badge>
                         ) : (

@@ -20,4 +20,4 @@
 - Technicians lose all read access to OTs once status is completed, invoiced or awaiting_purchase_order (wo_is_open in RLS and can_access_work_order); their own stats come from my_hours_since/my_completed_count RPCs so counters survive.
 
 - Agent technician-status writes update only an existing assignment after unique OT/profile resolution; they never alter time entries or the global OT status, keeping status metadata separate from time accounting.
-- Blocked days in profile_unavailabilities count as busy in getBusyEmployeeIds and hide technicians from assignment pickers (hideBlocked keeps already-chosen ones); one source keeps calendar, slots and pickers consistent.
+- Blocked days in profile_unavailabilities count as busy in getBusyEmployeeIds; pickers show blocked technicians disabled with the reason (blockLabel) and SlotDateTimePicker disables days blocked for the chosen technicians; specific days are stored as one-day rows. One source keeps calendar, slots and pickers consistent.

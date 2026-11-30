@@ -1,5 +1,4 @@
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
-import { hideBlocked, reasonInfo, findBlock } from "@/lib/unavailability";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -41,7 +40,7 @@ const STATUS: Record<string, string> = { pending: "Pendente", approved: "Aprovad
 type DateResult = "changed" | "unchanged" | "error";
 
 export default function UnassignedWorkOrders() {
-  const { blockedOn, data: unavailabilities } = useBlockedLookup();
+  const { blockedOn, labelFor, data: unavailabilities } = useBlockedLookup();
   const [rows, setRows] = useState<Row[]>([]);
   const [employees, setEmployees] = useState<{ id: string; name: string }[]>([]);
   const [picked, setPicked] = useState<Record<string, string[]>>({});
@@ -265,11 +264,14 @@ export default function UnassignedWorkOrders() {
                         </PopoverTrigger>
                         <PopoverContent className="w-64 p-2" align="start">
                           <div className="max-h-64 space-y-1 overflow-y-auto">
-                            {hideBlocked(employees, blockedOn(r.scheduled_date), picked[r.id] || []).map((e) => {
+                            {employees.map((e) => {
                               const checked = (picked[r.id] || []).includes(e.id);
+                              const blockedTxt = labelFor(e.id, r.scheduled_date);
+                              const locked = !!blockedTxt && !checked;
                               return (
-                                <label key={e.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent">
+                                <label key={e.id} className={`flex items-center gap-2 rounded px-2 py-1.5 text-sm ${locked ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-accent"}`}>
                                   <Checkbox
+                                    disabled={locked}
                                     checked={checked}
                                     onCheckedChange={(v) =>
                                       setPicked((p) => {
@@ -278,7 +280,8 @@ export default function UnassignedWorkOrders() {
                                       })
                                     }
                                   />
-                                  {e.name}
+                                  <span className="flex-1">{e.name}</span>
+                                  {blockedTxt && <span className="text-[10px] text-destructive">{blockedTxt}</span>}
                                 </label>
                               );
                             })}
@@ -331,6 +334,8 @@ export default function UnassignedWorkOrders() {
               <DialogTitle>Data e hora — {dateTarget.reference}</DialogTitle>
             </DialogHeader>
             <SlotDateTimePicker
+              blockedUserIds={picked[dateTarget.id] || []}
+              employeeNames={Object.fromEntries(employees.map((e) => [e.id, e.name]))}
               value={dates[dateTarget.id] ?? ""}
               onChange={(v) => setDates((d) => ({ ...d, [dateTarget.id]: v }))}
               excludeWorkOrderId={dateTarget.id}

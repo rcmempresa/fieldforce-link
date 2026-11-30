@@ -24,3 +24,11 @@ describe("blocked technicians", () => {
     expect(hideBlocked(emps, blocked, ["a"]).map((e) => e.id)).toEqual(["a", "b"]);
   });
 });
+
+describe("blockLabel", () => {
+  it("labels a blocked technician and leaves free ones selectable", async () => {
+    const { blockLabel } = await import("./unavailability");
+    expect(blockLabel(list, "a", "2026-12-02")).toBe("🏖️ Férias — bloqueado");
+    expect(blockLabel(list, "b", "2026-12-02")).toBeNull();
+  });
+});
