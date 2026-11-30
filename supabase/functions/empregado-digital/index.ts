@@ -648,6 +648,31 @@ Deno.serve(async (req) => {
         if (!data) return json({ error: "Registo não encontrado" }, 404);
         return json({ data: { id: unavailId, removed: true } });
       }
+      case "editar_indisponibilidade": {
+        const unavailId = str(p.unavail_id, 40);
+        const startDate = str(p.start_date, 10);
+        const endDate = str(p.end_date, 10);
+        const reason = str(p.reason, 20);
+        if (!unavailId) return json({ error: "unavail_id obrigatório" }, 400);
+        if (!isUuid(unavailId)) return json({ error: "unavail_id inválido" }, 400);
+        if (startDate && !isDate(startDate)) return json({ error: "start_date inválida" }, 400);
+        if (endDate && !isDate(endDate)) return json({ error: "end_date inválida" }, 400);
+        if (reason && !UNAVAILABILITY_REASONS.includes(reason)) return json({ error: "reason inválido" }, 400);
+        const updates: Record<string, unknown> = {};
+        if (startDate) updates.start_date = startDate;
+        if (endDate) updates.end_date = endDate;
+        if (reason) updates.reason = reason;
+        if (p.notes !== undefined && p.notes !== null) updates.notes = str(p.notes, 500) || null;
+        if (!Object.keys(updates).length) return json({ error: "Nada para alterar" }, 400);
+        const { data: cur, error: ce } = await db.from("profile_unavailabilities").select("start_date, end_date").eq("id", unavailId).maybeSingle();
+        if (ce) throw ce;
+        if (!cur) return json({ error: "Registo não encontrado" }, 404);
+        if ((endDate || cur.end_date) < (startDate || cur.start_date)) return json({ error: "end_date deve ser >= start_date" }, 400);
+        const { data, error } = await db.from("profile_unavailabilities").update(updates).eq("id", unavailId).select().maybeSingle();
+        if (error) throw error;
+        if (!data) return json({ error: "Registo não encontrado" }, 404);
+        return json({ data });
+      }
 case "horas_por_cliente": {
     const clientSearch = str(p.client_search, 100);
     if (!clientSearch) return json({ error: "client_search obrigatório" }, 400);
@@ -1405,7 +1430,7 @@ ${i.valid_until ? `<tr><td style="padding:4px 12px 4px 0">Válido até</td><td>$
         return json({ data: { reference: order.data.reference, technician: technician.data.name, tecnico_status: updated.tecnico_status } });
       }
       default:
-        return json({ error: `Unknown action '${action}'`, supported: ["listar_ots", "detalhe_ot", "listar_clientes", "listar_contratos", "historico_equipamento", "registos_horas", "ots_atrasadas", "horas_equipa", "resumo_dia", "equipamentos_cliente", "materiais_usados", "disponibilidade_equipa", "relatorio_mensal", "atualizar_estado_ot", "adicionar_nota_ot", "atribuir_tecnico_ot", "remover_tecnico_ot", "agendar_ot", "criar_ot", "registar_horas_ot", "editar_ot", "adicionar_material_ot", "remover_material_ot", "criar_cliente", "editar_cliente", "listar_equipamentos", "criar_equipamento", "editar_equipamento", "criar_funcionario", "editar_funcionario", "apagar_registo_horas", "criar_orcamento", "listar_orcamentos", "buscar_orcamento", "marcar_orcamento_enviado", "enviar_email_orcamento", "procurar_cliente_orcamento", "resumo_orcamento", "editar_orcamento", "adicionar_linha_orcamento", "editar_linha_orcamento", "remover_linha_orcamento", "enviar_orcamento", "confirmar_whatsapp_orcamento", "listar_indisponibilidades", "adicionar_indisponibilidade", "remover_indisponibilidade", "horas_por_cliente", "atualizar_status_tecnico_ot"] }, 400);
+        return json({ error: `Unknown action '${action}'`, supported: ["listar_ots", "detalhe_ot", "listar_clientes", "listar_contratos", "historico_equipamento", "registos_horas", "ots_atrasadas", "horas_equipa", "resumo_dia", "equipamentos_cliente", "materiais_usados", "disponibilidade_equipa", "relatorio_mensal", "atualizar_estado_ot", "adicionar_nota_ot", "atribuir_tecnico_ot", "remover_tecnico_ot", "agendar_ot", "criar_ot", "registar_horas_ot", "editar_ot", "adicionar_material_ot", "remover_material_ot", "criar_cliente", "editar_cliente", "listar_equipamentos", "criar_equipamento", "editar_equipamento", "criar_funcionario", "editar_funcionario", "apagar_registo_horas", "criar_orcamento", "listar_orcamentos", "buscar_orcamento", "marcar_orcamento_enviado", "enviar_email_orcamento", "procurar_cliente_orcamento", "resumo_orcamento", "editar_orcamento", "adicionar_linha_orcamento", "editar_linha_orcamento", "remover_linha_orcamento", "enviar_orcamento", "confirmar_whatsapp_orcamento", "listar_indisponibilidades", "adicionar_indisponibilidade", "remover_indisponibilidade", "editar_indisponibilidade", "horas_por_cliente", "atualizar_status_tecnico_ot"] }, 400);
     }
   } catch (e: any) {
     console.error(action, e);
