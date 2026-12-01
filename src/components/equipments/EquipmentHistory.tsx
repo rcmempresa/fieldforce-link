@@ -87,6 +87,11 @@ export function EquipmentHistory({ equipmentId, defaultOpen = false, previewLimi
 
     const { data, error } = await (supabase.rpc as any)("get_equipment_history", { _equipment: equipmentId });
     if (error) {
+      if (/not allowed/i.test(error.message)) {
+        setOrders([]); setReports([]); setAttachments([]);
+        setLoading(false);
+        return;
+      }
       toast({ title: "Erro ao carregar histórico", description: error.message, variant: "destructive" });
       setLoading(false);
       return;
