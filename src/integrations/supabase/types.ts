@@ -182,6 +182,68 @@ export type Database = {
           },
         ]
       }
+      employee_categories: {
+        Row: {
+          active: boolean
+          created_at: string
+          hourly_rate: number | null
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          hourly_rate?: number | null
+          id?: string
+          name: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          hourly_rate?: number | null
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      employee_category_assignments: {
+        Row: {
+          category_id: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_category_assignments_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "employee_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_category_assignments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       equipment_attachments: {
         Row: {
           equipment_id: string

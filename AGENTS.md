@@ -24,3 +24,4 @@
 - Every save that sets an OT date with technicians re-checks profile_unavailabilities via checkBlockedTechs (src/lib/unavailability.ts) and stops with the reason; the UI's cached blocks reload via realtime/focus, so a stale page can never assign a blocked technician.
 - Only profile_unavailabilities rows with status 'approved' block technicians (app, pickers, agent); employees insert their own requests as 'pending' and managers decide via review_unavailability RPC, so a request never blocks scheduling before approval.
 - OT service types live in work_orders.service_types (text[], list in src/lib/serviceTypes.ts); the deprecated service_type enum stays filled via legacyServiceType and a trigger fills service_types from it, so contracts RPCs and old readers keep working.
+- Employee categories live in employee_categories (with nullable hourly_rate for future costing) and manager-only employee_category_assignments, never on profiles, because profiles are user-editable.

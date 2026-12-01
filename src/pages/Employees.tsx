@@ -21,6 +21,7 @@ import { entryRegime } from "@/lib/workRegime";
 import { EmployeeUnavailabilityDialog } from "@/components/employees/EmployeeUnavailabilityDialog";
 import { useUnavailabilities } from "@/hooks/useUnavailabilities";
 import { findBlock, reasonInfo, toDay } from "@/lib/unavailability";
+import { EmployeeCategoriesDialog, type EmployeeCategory } from "@/components/employees/EmployeeCategoriesDialog";
 
 import {
   AlertDialog,
@@ -101,8 +102,32 @@ export default function Employees() {
   const [unavailOpen, setUnavailOpen] = useState(false);
   const [unavailEmployeeId, setUnavailEmployeeId] = useState<string | undefined>();
 
+  const [categories, setCategories] = useState<EmployeeCategory[]>([]);
+  const [categoryByUser, setCategoryByUser] = useState<Record<string, string>>({});
+
+  const fetchCategories = async () => {
+    const [{ data: cats }, { data: links }] = await Promise.all([
+      supabase.from("employee_categories").select("id, name, active, hourly_rate").order("name"),
+      supabase.from("employee_category_assignments").select("user_id, category_id"),
+    ]);
+    setCategories((cats as EmployeeCategory[]) || []);
+    setCategoryByUser(Object.fromEntries((links || []).map((l) => [l.user_id, l.category_id])));
+  };
+
+  const setEmployeeCategory = async (userId: string, categoryId: string) => {
+    const { error } = categoryId === "none"
+      ? await supabase.from("employee_category_assignments").delete().eq("user_id", userId)
+      : await supabase.from("employee_category_assignments").upsert({ user_id: userId, category_id: categoryId }, { onConflict: "user_id" });
+    if (error) {
+      toast({ title: "Erro", description: "Não foi possível guardar a categoria", variant: "destructive" });
+      return;
+    }
+    fetchCategories();
+  };
+
   useEffect(() => {
     fetchEmployees();
+    fetchCategories();
   }, []);
 
   useEffect(() => {
@@ -460,7 +485,10 @@ export default function Employees() {
                   Total: {employees.length}
                 </div>
               </div>
-              <CreateEmployeeDialog onSuccess={fetchEmployees} />
+              <div className="flex gap-2">
+                <EmployeeCategoriesDialog categories={categories} onChange={fetchCategories} />
+                <CreateEmployeeDialog onSuccess={fetchEmployees} />
+              </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -554,6 +582,20 @@ export default function Employees() {
                           <Briefcase className="h-3 w-3" />
                           <span>{employee.workOrdersCount || 0} OT atribuídas</span>
                         </div>
+                       <div className="flex items-center gap-2 text-xs">
+                         <span className="text-muted-foreground">Categoria:</span>
+                         <Select value={categoryByUser[employee.id] ?? "none"} onValueChange={(v) => setEmployeeCategory(employee.id, v)}>
+                           <SelectTrigger className="h-7 w-44 text-xs" aria-label={`Categoria de ${employee.name}`}>
+                             <SelectValue />
+                           </SelectTrigger>
+                           <SelectContent className="bg-popover z-50">
+                             <SelectItem value="none">Sem categoria</SelectItem>
+                             {categories.filter((c) => c.active || c.id === categoryByUser[employee.id]).map((c) => (
+                               <SelectItem key={c.id} value={c.id}>{c.name}{c.active ? "" : " (inativa)"}</SelectItem>
+                             ))}
+                           </SelectContent>
+                         </Select>
+                       </div>
                        <p className="text-xs text-muted-foreground">
                         Registado: {formatDate(employee.created_at)}
                       </p>
