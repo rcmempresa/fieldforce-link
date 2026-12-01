@@ -6,11 +6,11 @@
 - Ao criar/editar uma OT (gerente e cliente) escolhe-se um ou mais tipos (caixas de seleção, pelo menos um obrigatório).
 - Listas, detalhe da OT, painel do gerente, Folha de OT em PDF e filtros mostram todos os tipos da OT.
 - Estatísticas do painel: o gráfico por tipo de serviço conta cada tipo; uma OT com 2 tipos conta em ambos.
-- OTs antigas são convertidas conforme a resposta à pergunta (ver abaixo).
+- OTs antigas mantêm «Reparação», «Instalação» ou «Manutenção» só para histórico e estatísticas; esses nomes não aparecem para escolher em OTs novas.
 - Assistente digital passa a aceitar e devolver a lista de tipos.
 
 ## Detalhes técnicos
-- Nova coluna `work_orders.service_types text[] not null default '{}'` com check de valores permitidos (códigos: warranty, labor_official, labor_helper, install_ac, install_heat_pump, repair_appliances, repair_industrial, repair_refrigeration, repair_electrical, repair_heat_pump); backfill a partir de `service_type`.
+- Nova coluna `work_orders.service_types text[] not null default '{}'` com check de valores permitidos (códigos escolhíveis: warranty, labor_official, labor_helper, install_ac, install_heat_pump, repair_appliances, repair_industrial, repair_refrigeration, repair_electrical, repair_heat_pump; antigos só de histórico: repair, installation, maintenance); backfill copia o tipo antigo tal como está.
 - `service_type` (enum) fica como está, marcado DEPRECATED; mantém-se preenchido com um valor compatível para não partir a versão publicada nem os RPCs de contratos.
 - Lista única em `src/lib/serviceTypes.ts` (código, nome, referência) usada em todos os ecrãs, PDF e estatísticas; teste da conversão das OTs antigas.
 - Ficheiros: CreateWorkOrderDialog, CreateClientWorkOrderDialog, EditWorkOrderDialog, CompleteWorkOrderDialog, ManagerDashboard, WorkOrders/filtros, WorkOrderDetails, generateWorkOrderPDF, regenerate-work-order-pdf, empregado-digital (+testes), RPC create_contract_work_order.
