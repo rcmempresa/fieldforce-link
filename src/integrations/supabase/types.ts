@@ -1173,6 +1173,7 @@ export type Database = {
           reference: string | null
           scheduled_date: string | null
           service_type: Database["public"]["Enums"]["work_order_service_type"]
+          service_types: string[]
           status: Database["public"]["Enums"]["work_order_status"]
           title: string
           total_hours: number | null
@@ -1198,6 +1199,7 @@ export type Database = {
           reference?: string | null
           scheduled_date?: string | null
           service_type?: Database["public"]["Enums"]["work_order_service_type"]
+          service_types?: string[]
           status?: Database["public"]["Enums"]["work_order_status"]
           title: string
           total_hours?: number | null
@@ -1222,6 +1224,7 @@ export type Database = {
           reference?: string | null
           scheduled_date?: string | null
           service_type?: Database["public"]["Enums"]["work_order_service_type"]
+          service_types?: string[]
           status?: Database["public"]["Enums"]["work_order_status"]
           title?: string
           total_hours?: number | null

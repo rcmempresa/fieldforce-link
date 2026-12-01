@@ -244,7 +244,7 @@ test("editar_ot updates Portuguese aliases and false flags without changing othe
     morada: "Rua 1", service_type: "maintenance", priority: "urgent", is_after_hours: "false", needs_scheduling: false, status: "completed" });
   expect(result.status).toBe(200);
   expect(fixtures.work_orders[0]).toEqual({ id: "ot1", reference: "WO-2026-0688", title: "Novo título",
-    description: "Descrição", address: "Rua 1", service_type: "maintenance", priority: "urgent", is_after_hours: false, needs_scheduling: false });
+    description: "Descrição", address: "Rua 1", service_type: "maintenance", service_types: ["maintenance"], priority: "urgent", is_after_hours: false, needs_scheduling: false });
   expect(result.body.data.updated).toEqual(["title", "description", "service_type", "priority", "address", "is_after_hours", "needs_scheduling"]);
 });
 test("editar_ot rejects invalid enums, flags and empty updates before database access", async () => {
@@ -721,4 +721,11 @@ test("pending unavailability requests do not block assignment", async () => {
   fixtures.profile_unavailabilities = [{ user_id: TECH, reason: "ferias", start_date: "2026-12-01", end_date: "2026-12-05", status: "pending" }];
   const res = await request("atribuir_tecnico_ot", { reference: "0001", tecnico_nome: "Nuno" });
   expect(res.status).toBe(200);
+});
+
+test("criar_ot stores several service types and a compatible legacy type", async () => {
+  seedWriteFixtures();
+  const result = await request("criar_ot", { title: "AC", client_search: "Empresa", service_types: ["install_ac", "warranty"] });
+  expect(result.status).toBe(200);
+  expect(fixtures.work_orders.at(-1)).toMatchObject({ service_types: ["install_ac", "warranty"], service_type: "installation" });
 });

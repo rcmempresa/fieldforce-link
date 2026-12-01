@@ -1,3 +1,4 @@
+import { serviceTypeLabel, workOrderServiceTypes } from "@/lib/serviceTypes";
 import { checkBlockedTechs } from "@/lib/unavailability";
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { equipmentSpecsText } from "@/components/equipments/EquipmentFormFields";
@@ -696,6 +697,11 @@ export default function WorkOrderDetails() {
                 >
                   {getPriorityLabel(workOrder.priority)}
                 </span>
+                {workOrderServiceTypes(workOrder as any).map((t) => (
+                  <span key={t} className="rounded-full border px-3 py-1 text-sm font-medium bg-muted">
+                    {serviceTypeLabel(t)}
+                  </span>
+                ))}
               </div>
             </div>
           </CardHeader>

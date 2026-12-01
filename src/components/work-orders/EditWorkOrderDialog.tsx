@@ -1,3 +1,5 @@
+import { ServiceTypesPicker } from "@/components/work-orders/ServiceTypesPicker";
+import { legacyServiceType, workOrderServiceTypes } from "@/lib/serviceTypes";
 import { checkBlockedTechs } from "@/lib/unavailability";
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { UnavailabilityWarning } from "@/components/employees/UnavailabilityWarning";
@@ -78,6 +80,7 @@ export function EditWorkOrderDialog({
     scheduled_date: "",
     notes: "",
     address: "",
+    service_types: [] as string[],
   });
   const { toast } = useToast();
 
@@ -160,12 +163,17 @@ export function EditWorkOrderDialog({
           : "",
         notes: data.notes || "",
         address: data.address || "",
+        service_types: workOrderServiceTypes(data),
       });
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.service_types.length === 0) {
+      toast({ title: "Escolha pelo menos um tipo de serviço", variant: "destructive" });
+      return;
+    }
 
     const blockedMsg = await checkBlockedTechs(formData.scheduled_date, assignedIds, (id) => employees.find((e) => e.id === id)?.name);
     if (blockedMsg) {
@@ -195,6 +203,8 @@ export function EditWorkOrderDialog({
         description: formData.description,
         status: formData.status as "pending" | "approved" | "in_progress" | "completed" | "cancelled" | "invoiced",
         priority: formData.priority as "low" | "medium" | "high",
+        service_types: formData.service_types,
+        service_type: legacyServiceType(formData.service_types),
         scheduled_date: formData.scheduled_date || null,
         needs_scheduling: formData.scheduled_date ? false : undefined,
         notes: formData.notes,
@@ -430,6 +440,11 @@ export function EditWorkOrderDialog({
               rows={4}
             />
           </div>
+
+          <ServiceTypesPicker
+            value={formData.service_types}
+            onChange={(v) => setFormData({ ...formData, service_types: v })}
+          />
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">

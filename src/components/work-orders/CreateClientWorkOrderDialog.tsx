@@ -1,3 +1,5 @@
+import { ServiceTypesPicker } from "@/components/work-orders/ServiceTypesPicker";
+import { legacyServiceType } from "@/lib/serviceTypes";
 import { useState, useEffect } from "react";
 import { uploadWorkOrderAttachments } from "@/lib/uploadWorkOrderAttachments";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,7 +41,7 @@ export function CreateClientWorkOrderDialog({
     title: "",
     description: "",
     equipment_ids: [] as string[],
-    service_type: "repair",
+    service_types: [] as string[],
     priority: "medium",
     address: "",
     scheduled_date: "",
@@ -85,6 +87,10 @@ export function CreateClientWorkOrderDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.service_types.length === 0) {
+      toast({ title: "Escolha pelo menos um tipo de serviço", variant: "destructive" });
+      return;
+    }
     if (!generatedTitle.trim()) {
       toast({ title: "Falta o equipamento", description: "Selecione um equipamento ou indique o assunto.", variant: "destructive" });
       return;
@@ -104,7 +110,8 @@ export function CreateClientWorkOrderDialog({
         title: generatedTitle,
         description: formData.description,
         client_id: user.id, // Use authenticated user ID to satisfy RLS policy
-        service_type: formData.service_type as "repair" | "maintenance" | "installation" | "warranty",
+        service_type: legacyServiceType(formData.service_types),
+        service_types: formData.service_types,
         priority: formData.priority as "low" | "medium" | "high",
         address: formData.address || null,
         scheduled_date: formData.needs_scheduling ? null : (formData.scheduled_date || null),
@@ -190,7 +197,7 @@ export function CreateClientWorkOrderDialog({
       title: "",
       description: "",
       equipment_ids: [],
-      service_type: "repair",
+      service_types: [] as string[],
       priority: "medium",
       address: "",
       scheduled_date: "",
@@ -243,24 +250,10 @@ export function CreateClientWorkOrderDialog({
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="service_type">Tipo de Serviço *</Label>
-            <Select
-              value={formData.service_type}
-              onValueChange={(value) => setFormData({ ...formData, service_type: value })}
-              required
-            >
-              <SelectTrigger id="service_type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-popover z-50">
-                <SelectItem value="repair">Reparação</SelectItem>
-                <SelectItem value="maintenance">Manutenção</SelectItem>
-                <SelectItem value="installation">Instalação</SelectItem>
-                <SelectItem value="warranty">Garantia</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <ServiceTypesPicker
+            value={formData.service_types}
+            onChange={(v) => setFormData({ ...formData, service_types: v })}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="priority">Urgência</Label>

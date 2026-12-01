@@ -4,6 +4,15 @@ import { z } from "npm:zod@3.25.76";
 import { jsPDF } from "npm:jspdf@2.5.2";
 import { drawQuotePdf } from "../_shared/quotePdf.ts";
 import { anyChannelSent, channelsFor, computeQuoteTotals, normalizeWhatsappNumber } from "../_shared/quoteDelivery.ts";
+const SERVICE_TYPE_CODES = ["warranty", "labor_official", "labor_helper", "install_ac", "install_heat_pump", "repair_appliances", "repair_industrial", "repair_refrigeration", "repair_electrical", "repair_heat_pump", "repair", "maintenance", "installation"] as const;
+const serviceTypeInput = z.enum(SERVICE_TYPE_CODES);
+const serviceTypesInput = z.array(serviceTypeInput).min(1).max(10);
+function legacyServiceType(types: string[]): "repair" | "maintenance" | "installation" | "warranty" {
+  const first = types[0];
+  if (first === "warranty" || first === "maintenance") return first;
+  if (first?.startsWith("install")) return "installation";
+  return "repair";
+}
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -86,7 +95,7 @@ const writeSchemas = {
   editar_ot: z.object({ reference: referenceInput,
     title: z.string().trim().min(1).max(200).optional(),
     description: z.string().trim().min(1).max(1000).optional(),
-    service_type: z.enum(["repair", "maintenance", "installation", "warranty"]).optional(),
+    service_type: serviceTypeInput.optional(), service_types: serviceTypesInput.optional(),
     priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
     address: z.string().trim().min(1).max(500).optional(),
     is_after_hours: booleanInput.optional(), needs_scheduling: booleanInput.optional() }),
@@ -99,7 +108,7 @@ const writeSchemas = {
     tecnico_status: z.enum(["novo", "ativo", "pausado", "concluido"]) }),
   agendar_ot: z.object({ reference: referenceInput, date: dateInput, time: timeInput.default("09:00") }),
   criar_ot: z.object({ titulo: z.string().trim().min(1).max(200), client_search: nameInput,
-    service_type: z.enum(["repair", "maintenance", "installation", "warranty"]).default("repair"),
+    service_type: serviceTypeInput.default("repair"), service_types: serviceTypesInput.optional(),
     priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
     descricao: z.string().trim().max(1000).optional(), date: dateInput.optional(),
     time: timeInput.default("09:00"), tecnico_nome: nameInput.optional() }),
@@ -294,7 +303,7 @@ Deno.serve(async (req) => {
         const unassigned = p.unassigned === true || p.unassigned === "true";
         const clientJoin = clientSearch ? "client:profiles!work_orders_client_id_fkey!inner(id, name, company_name)" : "client:profiles!work_orders_client_id_fkey(id, name, company_name)";
         let q = db.from("work_orders")
-          .select(`id, reference, title, status, priority, service_type, scheduled_date, needs_scheduling, is_after_hours, total_hours, address, missing_material_since, missing_material_note, ${clientJoin}, work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name))`)
+          .select(`id, reference, title, status, priority, service_type, service_types, scheduled_date, needs_scheduling, is_after_hours, total_hours, address, missing_material_since, missing_material_note, ${clientJoin}, work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name))`)
           .order("scheduled_date", { ascending: false, nullsFirst: false })
           .limit(limit);
         const priority = str(p.priority, 30);
@@ -324,7 +333,7 @@ Deno.serve(async (req) => {
         }
         // filtro por tipo de serviço
         const serviceType = str(p.service_type, 30);
-        if (serviceType) q = q.eq("service_type", serviceType);
+        if (serviceType) q = q.contains("service_types", [serviceType]);
         const status = str(p.status, 30);
         if (status) q = q.eq("status", status);
         // filtro por falta de material
@@ -729,7 +738,7 @@ case "horas_por_cliente": {
 
      const [woRes, teRes] = await Promise.all([
        db.from("work_orders")
-         .select("status, service_type, work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name))")
+         .select("status, service_type, service_types, work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name))")
          .gte("scheduled_date", dateFrom).lt("scheduled_date", dateTo).limit(5000),
        db.from("time_entries")
          .select("user_id, duration_hours, profiles!time_entries_user_id_fkey(name)")
@@ -744,7 +753,7 @@ case "horas_por_cliente": {
 
      for (const wo of woRes.data as any[]) {
        por_estado[wo.status] = (por_estado[wo.status] ?? 0) + 1;
-       if (wo.service_type) por_tipo[wo.service_type] = (por_tipo[wo.service_type] ?? 0) + 1;
+       for (const t of (wo.service_types?.length ? wo.service_types : wo.service_type ? [wo.service_type] : [])) por_tipo[t] = (por_tipo[t] ?? 0) + 1;
        for (const a of wo.work_order_assignments ?? []) {
          const uid = a.user_id;
          const name = a.profiles?.name ?? uid;
@@ -866,7 +875,7 @@ case "horas_por_cliente": {
         const scheduled_date = input.date ? `${input.date}T${input.time}:00Z` : null;
         // Omit reference: the database trigger allocates it under an advisory lock.
         const { data: created, error } = await db.from("work_orders").insert({ title: input.titulo,
-          client_id: client.data.id, service_type: input.service_type, priority: input.priority,
+          client_id: client.data.id, ...(() => { const types = input.service_types ?? [input.service_type]; return { service_type: legacyServiceType(types), service_types: types }; })(), priority: input.priority,
           description: input.descricao, status: "pending", scheduled_date, needs_scheduling: !scheduled_date })
           .select("id, reference").single();
         if (error) throw error;
@@ -903,7 +912,13 @@ case "horas_por_cliente": {
         if (!Object.keys(update).length) return json({ error: "Nenhum campo para atualizar" }, 400);
         const order = await findWriteOrder(db, reference);
         if (order.response) return order.response;
-        const { data: updated, error } = await db.from("work_orders").update(update).eq("id", order.data.id).select("id").single();
+        const row: Record<string, unknown> = { ...update };
+        if (fields.service_types || fields.service_type) {
+          const types = fields.service_types ?? [fields.service_type as string];
+          row.service_types = types;
+          row.service_type = legacyServiceType(types);
+        }
+        const { data: updated, error } = await db.from("work_orders").update(row).eq("id", order.data.id).select("id").single();
         if (error) throw error;
         if (!updated) return json({ error: "OT não encontrada" }, 404);
         return json({ data: { reference: order.data.reference, updated: Object.keys(update) } });

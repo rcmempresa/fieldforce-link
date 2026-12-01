@@ -1,3 +1,5 @@
+import { ServiceTypesPicker } from "@/components/work-orders/ServiceTypesPicker";
+import { legacyServiceType } from "@/lib/serviceTypes";
 import { checkBlockedTechs } from "@/lib/unavailability";
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { UnavailabilityWarning } from "@/components/employees/UnavailabilityWarning";
@@ -74,7 +76,7 @@ export function CreateWorkOrderDialog({
     client_id: "",
     equipment_ids: [] as string[],
     employee_ids: [] as string[],
-    service_type: "repair",
+    service_types: [] as string[],
     priority: "medium",
     scheduled_date: "",
     address: "",
@@ -215,6 +217,10 @@ export function CreateWorkOrderDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.service_types.length === 0) {
+      toast({ title: "Escolha pelo menos um tipo de serviço", variant: "destructive" });
+      return;
+    }
 
     if (!generatedTitle.trim()) {
       toast({ title: "Falta o equipamento", description: "Selecione um equipamento ou indique o assunto.", variant: "destructive" });
@@ -252,7 +258,8 @@ export function CreateWorkOrderDialog({
         title: generatedTitle,
         description: formData.description,
         client_id: formData.client_id,
-        service_type: formData.service_type as "repair" | "maintenance" | "installation" | "warranty",
+        service_type: legacyServiceType(formData.service_types),
+        service_types: formData.service_types,
         priority: formData.priority as "low" | "medium" | "high",
         scheduled_date: formData.scheduled_date || null,
         address: formData.address || null,
@@ -393,7 +400,7 @@ export function CreateWorkOrderDialog({
       client_id: "",
       equipment_ids: [],
       employee_ids: [],
-      service_type: "repair",
+      service_types: [] as string[],
       priority: "medium",
       scheduled_date: "",
       address: "",
@@ -463,24 +470,10 @@ export function CreateWorkOrderDialog({
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="service_type">Tipo de Serviço *</Label>
-            <Select
-              value={formData.service_type}
-              onValueChange={(value) => setFormData({ ...formData, service_type: value })}
-              required
-            >
-              <SelectTrigger id="service_type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-popover z-50">
-                <SelectItem value="repair">Reparação</SelectItem>
-                <SelectItem value="maintenance">Manutenção</SelectItem>
-                <SelectItem value="installation">Instalação</SelectItem>
-                <SelectItem value="warranty">Garantia</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <ServiceTypesPicker
+            value={formData.service_types}
+            onChange={(v) => setFormData({ ...formData, service_types: v })}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="priority">Prioridade</Label>

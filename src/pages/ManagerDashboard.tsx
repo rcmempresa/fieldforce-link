@@ -1,3 +1,4 @@
+import { SERVICE_TYPE_OPTIONS, countServiceTypes, serviceTypesText, workOrderServiceTypes } from "@/lib/serviceTypes";
 import { ManagerUnavailabilityRequests } from "@/components/employees/ManagerUnavailabilityRequests";
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { checkBlockedTechs } from "@/lib/unavailability";
@@ -85,6 +86,7 @@ interface WorkOrder {
   client_name?: string;
   client_id?: string;
   service_type?: string;
+  service_types?: string[] | null;
   priority?: string;
   created_at?: string;
   total_hours?: number;
@@ -164,7 +166,7 @@ export default function ManagerDashboard() {
       const [{ data: wos }, tes] = await Promise.all([
         supabase
           .from("work_orders")
-          .select("id, client_id, service_type, profiles!work_orders_client_id_fkey(company_name, name)")
+          .select("id, client_id, service_type, service_types, profiles!work_orders_client_id_fkey(company_name, name)")
           .range(0, 9999),
         fetchAllTimeEntries("work_order_id, duration_hours"),
       ]);
@@ -186,17 +188,7 @@ export default function ManagerDashboard() {
           .map((c) => ({ name: c.name, hours: Math.round(c.hours * 100) / 100 }))
       );
 
-      const svcLabels: Record<string, string> = {
-        repair: "Reparação",
-        maintenance: "Manutenção",
-        installation: "Instalação",
-        warranty: "Garantia",
-      };
-      const counts: Record<string, number> = {};
-      (wos || []).forEach((w) => {
-        const label = svcLabels[w.service_type as string] || (w.service_type as string) || "Outro";
-        counts[label] = (counts[label] || 0) + 1;
-      });
+      const counts = countServiceTypes((wos || []) as any[]);
       setServiceCounts(
         Object.entries(counts)
           .map(([name, count]) => ({ name, count }))
@@ -411,6 +403,7 @@ export default function ManagerDashboard() {
         title,
         status,
         service_type,
+        service_types,
         priority,
         created_at,
         scheduled_date,
@@ -455,6 +448,7 @@ export default function ManagerDashboard() {
         title,
         status,
         service_type,
+        service_types,
         priority,
         created_at,
         scheduled_date,
@@ -498,6 +492,7 @@ export default function ManagerDashboard() {
         title,
         status,
         service_type,
+        service_types,
         priority,
         created_at,
         scheduled_date,
@@ -1364,12 +1359,7 @@ export default function ManagerDashboard() {
                       <div className="flex flex-wrap gap-3 text-xs text-muted-foreground mt-2">
                         <span>Cliente: {request.client_name}</span>
                         {request.service_type && (
-                          <span>Tipo: {
-                            request.service_type === 'repair' ? 'Reparação' :
-                            request.service_type === 'maintenance' ? 'Manutenção' :
-                            request.service_type === 'installation' ? 'Instalação' :
-                            request.service_type === 'warranty' ? 'Garantia' : request.service_type
-                          }</span>
+                          <span>Tipo: {serviceTypesText(request)}</span>
                         )}
                         {request.priority && (
                           <span className={`font-medium ${
@@ -1482,7 +1472,7 @@ export default function ManagerDashboard() {
           const q = schedSearch.trim().toLowerCase();
           const filtered = pendingScheduling.filter((o) => {
             if (schedPriority !== "all" && o.priority !== schedPriority) return false;
-            if (schedServiceType !== "all" && o.service_type !== schedServiceType) return false;
+            if (schedServiceType !== "all" && !workOrderServiceTypes(o).includes(schedServiceType)) return false;
             if (!q) return true;
             return (
               (o.reference || "").toLowerCase().includes(q) ||
@@ -1540,10 +1530,9 @@ export default function ManagerDashboard() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Todos os tipos</SelectItem>
-                    <SelectItem value="repair">Reparação</SelectItem>
-                    <SelectItem value="maintenance">Manutenção</SelectItem>
-                    <SelectItem value="installation">Instalação</SelectItem>
-                    <SelectItem value="warranty">Garantia</SelectItem>
+                    {[...SERVICE_TYPE_OPTIONS, { code: "repair", label: "Reparação (antigo)" }, { code: "maintenance", label: "Manutenção" }, { code: "installation", label: "Instalação (antigo)" }].map((o) => (
+                      <SelectItem key={o.code} value={o.code}>{o.label}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -1568,12 +1557,7 @@ export default function ManagerDashboard() {
                       <div className="flex flex-wrap gap-3 text-xs text-muted-foreground mt-2">
                         <span>Cliente: {order.client_name}</span>
                         {order.service_type && (
-                          <span>Tipo: {
-                            order.service_type === 'repair' ? 'Reparação' :
-                            order.service_type === 'maintenance' ? 'Manutenção' :
-                            order.service_type === 'installation' ? 'Instalação' :
-                            order.service_type === 'warranty' ? 'Garantia' : order.service_type
-                          }</span>
+                          <span>Tipo: {serviceTypesText(order)}</span>
                         )}
                         {order.priority && (
                           <span className={`font-medium ${

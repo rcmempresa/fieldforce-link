@@ -2,6 +2,18 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsPDF } from "https://esm.sh/jspdf@3.0.3";
 import { PDFDocument } from "https://esm.sh/pdf-lib@1.17.1";
+const SERVICE_TYPE_LABELS: Record<string, string> = {
+  repair: "Repara\u00E7\u00E3o", installation: "Instala\u00E7\u00E3o", maintenance: "Manuten\u00E7\u00E3o", warranty: "Garantia",
+  labor_official: "Ced\u00EAncia de m\u00E3o de obra Laboral Oficial", labor_helper: "Ced\u00EAncia de m\u00E3o de obra Laboral Ajudante",
+  install_ac: "Instala\u00E7\u00E3o de ar-condicionado", install_heat_pump: "Instala\u00E7\u00E3o de bomba calor AQS",
+  repair_appliances: "Repara\u00E7\u00E3o de eletrodom\u00E9sticos", repair_industrial: "Repara\u00E7\u00E3o de equipamentos industriais",
+  repair_refrigeration: "Repara\u00E7\u00E3o de equipamentos de refrigera\u00E7\u00E3o", repair_electrical: "Repara\u00E7\u00E3o de instala\u00E7\u00F5es el\u00E9tricas",
+  repair_heat_pump: "Repara\u00E7\u00E3o de bomba calor AQS",
+};
+function serviceTypesText(wo: any): string {
+  const types: string[] = wo.service_types?.length ? wo.service_types : wo.service_type ? [wo.service_type] : [];
+  return types.map((t) => SERVICE_TYPE_LABELS[t] ?? t).join(", ");
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,7 +55,7 @@ function buildCorrectedPageWithJsPDF(wo: any, clientEmail: string, empList: { na
   doc.text(splitDesc, 20, 66);
   const descEndY = 66 + splitDesc.length * 6;
 
-  doc.text(`Tipo de Servi\u00E7o: ${wo.service_type}`, 20, descEndY + 2);
+  doc.text(`Tipo de Servi\u00E7o: ${serviceTypesText(wo)}`, 20, descEndY + 2);
   doc.text(`Prioridade: ${wo.priority}`, 20, descEndY + 10);
   doc.text(`Status: Conclu\u00EDda`, 20, descEndY + 18);
 

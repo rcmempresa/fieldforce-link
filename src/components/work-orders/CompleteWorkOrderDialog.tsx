@@ -1,3 +1,4 @@
+import { serviceTypesText } from "@/lib/serviceTypes";
 import { useState, useRef, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -392,7 +393,7 @@ export function CompleteWorkOrderDialog({
           description: workOrder.description,
           status: "completed",
           priority: workOrder.priority,
-          service_type: workOrder.service_type,
+          service_type: serviceTypesText(workOrder as any),
           scheduled_date: workOrder.scheduled_date,
           client_name: (workOrder.client as any)?.name || "N/A",
           client_email: clientEmail,
