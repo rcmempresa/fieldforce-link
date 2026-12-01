@@ -14,3 +14,4 @@
 - `service_type` (enum) fica como está, marcado DEPRECATED; mantém-se preenchido com um valor compatível para não partir a versão publicada nem os RPCs de contratos.
 - Lista única em `src/lib/serviceTypes.ts` (código, nome, referência) usada em todos os ecrãs, PDF e estatísticas; teste da conversão das OTs antigas.
 - Ficheiros: CreateWorkOrderDialog, CreateClientWorkOrderDialog, EditWorkOrderDialog, CompleteWorkOrderDialog, ManagerDashboard, WorkOrders/filtros, WorkOrderDetails, generateWorkOrderPDF, regenerate-work-order-pdf, empregado-digital (+testes), RPC create_contract_work_order.
+- OTs criadas pelos contratos de manutenção continuam com «Manutenção» (`service_types = {maintenance}`), atribuído automaticamente; não aparece para escolher.
