@@ -964,6 +964,25 @@ case "horas_por_cliente": {
         const parsed = writeSchemas.criar_cliente.safeParse(p);
         if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400);
         const input = parsed.data;
+        // Verificar duplicado por nome/empresa antes de qualquer criação
+        {
+          const { data: clientRoles, error: crErr } = await db.from("user_roles").select("user_id").eq("role", "client");
+          if (crErr) throw crErr;
+          const clientIds = [...new Set((clientRoles ?? []).map((r: any) => r.user_id))];
+          if (clientIds.length) {
+            const nameTerm = (input.name).replace(/[%,()_]/g, " ");
+            const companyTerm = (input.company_name ?? input.name).replace(/[%,()_]/g, " ");
+            const { data: nameMatch, error: nmErr } = await db.from("profiles").select("id,name,company_name")
+              .in("id", clientIds)
+              .or(`name.ilike.%${nameTerm}%,company_name.ilike.%${companyTerm}%`)
+              .limit(3);
+            if (nmErr) throw nmErr;
+            if (nameMatch?.length) {
+              const names = nameMatch.map((row: any) => row.company_name || row.name);
+              return json({ error: "Cliente já existe", matches: names }, 409);
+            }
+          }
+        }
         if (input.email) {
           const { data: existing, error } = await db.from("client_emails").select("id")
             .ilike("email", input.email.replace(/[%_]/g, (value) => `\\${value}`)).limit(1);
