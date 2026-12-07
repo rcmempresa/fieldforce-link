@@ -84,13 +84,20 @@ export function MaintenanceReportsList({ workOrderId, canEdit }: Props) {
   };
 
   const handleDownloadPdf = async (pdfUrl: string) => {
-    const { data } = await supabase.storage
+    const { data, error } = await supabase.storage
       .from("work-order-attachments")
       .createSignedUrl(pdfUrl, 300);
-    
-    if (data?.signedUrl) {
-      window.open(data.signedUrl, "_blank");
+
+    if (error || !data?.signedUrl) {
+      toast({ title: "Erro", description: "Não foi possível obter o PDF. O ficheiro pode não existir. Abre o relatório e gera o PDF novamente.", variant: "destructive" });
+      return;
     }
+
+    const a = document.createElement("a");
+    a.href = data.signedUrl;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.click();
   };
 
   const closeForm = () => {
