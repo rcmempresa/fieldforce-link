@@ -212,6 +212,7 @@ export type Database = {
           category_id: string
           created_at: string
           id: string
+          service_type: string | null
           user_id: string
         }
         ComputedFields: never
@@ -219,12 +220,14 @@ export type Database = {
           category_id: string
           created_at?: string
           id?: string
+          service_type?: string | null
           user_id: string
         }
         Update: {
           category_id?: string
           created_at?: string
           id?: string
+          service_type?: string | null
           user_id?: string
         }
         Relationships: [
@@ -1003,6 +1006,7 @@ export type Database = {
           id: string
           note: string | null
           pause_reason: Database["public"]["Enums"]["pause_reason"] | null
+          service_type: string | null
           start_time: string
           updated_at: string
           user_id: string
@@ -1017,6 +1021,7 @@ export type Database = {
           id?: string
           note?: string | null
           pause_reason?: Database["public"]["Enums"]["pause_reason"] | null
+          service_type?: string | null
           start_time: string
           updated_at?: string
           user_id: string
@@ -1030,6 +1035,7 @@ export type Database = {
           id?: string
           note?: string | null
           pause_reason?: Database["public"]["Enums"]["pause_reason"] | null
+          service_type?: string | null
           start_time?: string
           updated_at?: string
           user_id?: string

@@ -4,6 +4,7 @@ import { reasonInfo, toDay as toDayKey } from "@/lib/unavailability";
 import { formatDate, formatDateTime } from "@/lib/formatDate";
 import { useState, useEffect, useMemo } from "react";
 import { entryRegime, regimeLabel, WorkRegime } from "@/lib/workRegime";
+import { serviceTypeLabel } from "@/lib/serviceTypes";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -138,6 +139,7 @@ export default function EmployeeDashboard() {
               status,
               created_at,
               total_hours,
+              service_types,
               missing_material_since,
               profiles:client_id (
                 name
@@ -147,7 +149,7 @@ export default function EmployeeDashboard() {
           .eq("user_id", user.id),
         supabase
           .from("time_entries")
-          .select("id, work_order_id, start_time, work_regime")
+          .select("id, work_order_id, start_time, work_regime, service_type")
           .eq("user_id", user.id)
           .is("end_time", null),
         supabase
@@ -161,7 +163,7 @@ export default function EmployeeDashboard() {
       if (!data) return;
 
       const activeTimeEntriesMap = new Map(
-        activeRes.data?.map(entry => [entry.work_order_id, { id: entry.id, start_time: entry.start_time, work_regime: (entry as any).work_regime }]) || []
+        activeRes.data?.map(entry => [entry.work_order_id, { id: entry.id, start_time: entry.start_time, work_regime: (entry as any).work_regime, service_type: (entry as any).service_type }]) || []
       );
       const startedWorkOrderIds = new Set(userEntriesRes.data?.map(entry => entry.work_order_id) || []);
 
@@ -177,6 +179,7 @@ export default function EmployeeDashboard() {
             active_time_entry_id: activeEntry?.id,
             active_time_entry_start: activeEntry?.start_time,
             active_time_entry_regime: activeEntry?.work_regime,
+            active_time_entry_service_type: activeEntry?.service_type ?? wo.service_types?.[0] ?? null,
             has_been_started: startedWorkOrderIds.has(wo.id),
             // total_hours is kept up to date by the database for all employees
             total_hours_worked: Number(wo.total_hours) || 0,
@@ -411,6 +414,16 @@ export default function EmployeeDashboard() {
     setStartRegimeOrder({ id: workOrderId, reference, resume });
   };
 
+  const handleChangeActiveServiceType = async (order: any, serviceType: string) => {
+    if (!order.active_time_entry_id) return;
+    const { error } = await supabase.from("time_entries").update({ service_type: serviceType }).eq("id", order.active_time_entry_id);
+    if (error) {
+      toast({ title: "Erro", description: "Não foi possível alterar o tipo de serviço", variant: "destructive" });
+      return;
+    }
+    await fetchAssignedOrders();
+  };
+
   const handleChangeActiveRegime = async (order: WorkOrder, regime: WorkRegime) => {
     if (!order.active_time_entry_id || entryRegime({ work_regime: order.active_time_entry_regime, start_time: order.active_time_entry_start }) === regime) return;
     const { error } = await supabase
@@ -451,6 +464,7 @@ export default function EmployeeDashboard() {
 
       // Create time entry com o regime escolhido pelo técnico
       const startedAt = new Date();
+      const { data: woTypes } = await supabase.from("work_orders").select("service_types").eq("id", workOrderId).maybeSingle();
       const { error: timeEntryError } = await supabase
         .from("time_entries")
         .insert({
@@ -458,6 +472,7 @@ export default function EmployeeDashboard() {
           user_id: user.id,
           start_time: startedAt.toISOString(),
           work_regime: regime,
+          service_type: woTypes?.service_types?.[0] ?? null,
         } as any);
 
 
@@ -963,6 +978,18 @@ export default function EmployeeDashboard() {
                                 </div>
                               );
                             })()}
+                            {order.active_time_entry_id && (order as any).service_types?.length > 1 && (
+                              <div className="flex items-center gap-2 pt-1 flex-wrap">
+                                <span className="text-xs text-muted-foreground">A trabalhar em:</span>
+                                {(order as any).service_types.map((st: string) => (
+                                  <Button key={st} size="sm" className="h-7 px-2 text-xs"
+                                    variant={(order as any).active_time_entry_service_type === st ? "default" : "outline"}
+                                    onClick={() => handleChangeActiveServiceType(order, st)}>
+                                    {serviceTypeLabel(st)}
+                                  </Button>
+                                ))}
+                              </div>
+                            )}
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
                             <Button size="sm" variant="outline" onClick={() => handlePauseClick(order.id, order.reference, order.active_time_entry_id!)}>

@@ -295,6 +295,13 @@
       "when": 1796645830056,
       "tag": "0041_multi_categories_per_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796646334718,
+      "tag": "0042_category_per_service_type",
+      "breakpoints": true
     }
   ]
 }
