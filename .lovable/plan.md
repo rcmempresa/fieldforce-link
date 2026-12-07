@@ -24,7 +24,9 @@ Sessão de horas do técnico
 
 ## O que o gerente vai ver
 - **Funcionários → Categorias**: ficam "Oficial" e "Ajudante" (criadas automaticamente se não existirem).
-- **Nova página/janela "Tabela de Preços"**: lista editável (designação, referência, tipo de serviço, categoria, regime, preço sem IVA, IVA 23%, unidade). Já vem preenchida com as 18 linhas do ficheiro.
+- **Dentro de cada categoria** (ao editar): o gerente escolhe os tipos de serviço que essa categoria faz e, para cada um, indica referência NR e preço/h **laboral** e **pós-laboral**. Ex.: Oficial → Reparação de refrigeração: laboral NR0760 35,50 €, pós-laboral NR0915 36,50 €.
+- Já vem preenchido com os valores do ficheiro enviado.
+- Na OT, ao escolher tipo de serviço e técnico, a app vai buscar o preço à categoria do técnico conforme cada sessão seja laboral ou pós-laboral.
 - **Folha de OT / resumo da OT (só gerente)**: quadro de valorização com horas por técnico, referência, preço/h, subtotal, IVA e total, mais deslocação.
 - Técnicos e clientes não veem preços.
 
