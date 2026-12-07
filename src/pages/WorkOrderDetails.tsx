@@ -870,7 +870,7 @@ export default function WorkOrderDetails() {
           </CardContent>
         </Card>
 
-        {isManager && id && workOrder && <WorkOrderBilling workOrderId={id} serviceTypes={workOrderServiceTypes(workOrder)} refreshKey={workOrder.total_hours} />}
+        {isManager && id && workOrder && <WorkOrderBilling workOrderId={id} serviceTypes={workOrderServiceTypes(workOrder as any)} refreshKey={workOrder.total_hours} />}
 
         {isManager && (
           <Card>
