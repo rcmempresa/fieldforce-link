@@ -107,11 +107,18 @@ export function WorkOrderAttachments({ workOrderId, isManager, currentUserId }: 
     }
   };
 
+  // Anexos antigos tinham a URL completa guardada; normaliza para só o path
+  const toStoragePath = (url: string): string => {
+    const marker = "/work-order-attachments/";
+    const idx = url.indexOf(marker);
+    return idx !== -1 ? url.slice(idx + marker.length) : url;
+  };
+
   const handleDownload = async (attachment: Attachment) => {
     try {
       const { data, error } = await supabase.storage
         .from("work-order-attachments")
-        .download(attachment.url);
+        .download(toStoragePath(attachment.url));
 
       if (error) throw error;
       if (!data) throw new Error("Nenhum dado recebido");
@@ -142,7 +149,7 @@ export function WorkOrderAttachments({ workOrderId, isManager, currentUserId }: 
       // Delete from storage
       const { error: storageError } = await supabase.storage
         .from("work-order-attachments")
-        .remove([attachment.url]);
+        .remove([toStoragePath(attachment.url)]);
 
       if (storageError) throw storageError;
 
