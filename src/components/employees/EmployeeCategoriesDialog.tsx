@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tags, Check, Pencil } from "lucide-react";
+import { Tags, Check, Pencil, Euro } from "lucide-react";
+import { CategoryRatesEditor } from "./CategoryRatesEditor";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -13,6 +14,7 @@ export function EmployeeCategoriesDialog({ categories, onChange }: { categories:
   const [newName, setNewName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [ratesFor, setRatesFor] = useState<string | null>(null);
 
   const run = async (p: PromiseLike<{ error: any }>) => {
     const { error } = await p;
@@ -41,7 +43,7 @@ export function EmployeeCategoriesDialog({ categories, onChange }: { categories:
       <DialogTrigger asChild>
         <Button variant="outline"><Tags className="h-4 w-4 mr-2" />Categorias</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Categorias de funcionários</DialogTitle></DialogHeader>
         <div className="flex gap-2">
           <Input placeholder="Nova categoria (ex.: Oficial)" value={newName} onChange={(e) => setNewName(e.target.value)}
@@ -51,7 +53,8 @@ export function EmployeeCategoriesDialog({ categories, onChange }: { categories:
         <div className="space-y-2">
           {categories.length === 0 && <p className="text-sm text-muted-foreground">Ainda não há categorias.</p>}
           {categories.map((c) => (
-            <div key={c.id} className="flex items-center gap-2 rounded-md border p-2">
+            <div key={c.id} className="space-y-2 rounded-md border p-2">
+            <div className="flex items-center gap-2">
               {editing === c.id ? (
                 <>
                   <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="h-8" />
@@ -66,6 +69,11 @@ export function EmployeeCategoriesDialog({ categories, onChange }: { categories:
               <Button size="sm" variant="outline" onClick={() => run(supabase.from("employee_categories").update({ active: !c.active }).eq("id", c.id))}>
                 {c.active ? "Desativar" : "Ativar"}
               </Button>
+              <Button size="sm" variant={ratesFor === c.id ? "secondary" : "ghost"} onClick={() => setRatesFor(ratesFor === c.id ? null : c.id)}>
+                <Euro className="h-4 w-4 mr-1" />Preços
+              </Button>
+            </div>
+            {ratesFor === c.id && <CategoryRatesEditor categoryId={c.id} />}
             </div>
           ))}
         </div>

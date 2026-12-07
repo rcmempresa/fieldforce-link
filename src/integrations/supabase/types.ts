@@ -950,6 +950,51 @@ export type Database = {
           },
         ]
       }
+      service_rates: {
+        Row: {
+          category_id: string
+          created_at: string
+          id: string
+          price_excl_vat: number
+          reference: string | null
+          regime: string
+          service_type: string
+          updated_at: string
+          vat_rate: number
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          created_at?: string
+          id?: string
+          price_excl_vat?: number
+          reference?: string | null
+          regime: string
+          service_type: string
+          updated_at?: string
+          vat_rate?: number
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          id?: string
+          price_excl_vat?: number
+          reference?: string | null
+          regime?: string
+          service_type?: string
+          updated_at?: string
+          vat_rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_rates_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "employee_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       time_entries: {
         Row: {
           created_at: string

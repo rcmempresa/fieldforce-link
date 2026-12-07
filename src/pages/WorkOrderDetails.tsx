@@ -36,6 +36,7 @@ import { WorkOrderMaterials } from "@/components/work-orders/WorkOrderMaterials"
 import { EditTimeEntriesDialog } from "@/components/work-orders/EditTimeEntriesDialog";
 import { CompleteWorkOrderDialog } from "@/components/work-orders/CompleteWorkOrderDialog";
 import { CheckCircle } from "lucide-react";
+import { WorkOrderBilling } from "@/components/work-orders/WorkOrderBilling";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
   AlertDialog,
@@ -868,6 +869,8 @@ export default function WorkOrderDetails() {
             )}
           </CardContent>
         </Card>
+
+        {isManager && id && workOrder && <WorkOrderBilling workOrderId={id} serviceTypes={workOrderServiceTypes(workOrder)} refreshKey={workOrder.total_hours} />}
 
         {isManager && (
           <Card>
