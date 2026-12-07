@@ -103,7 +103,7 @@ export default function Employees() {
   const [unavailEmployeeId, setUnavailEmployeeId] = useState<string | undefined>();
 
   const [categories, setCategories] = useState<EmployeeCategory[]>([]);
-  const [categoryByUser, setCategoryByUser] = useState<Record<string, string>>({});
+  const [categoryByUser, setCategoryByUser] = useState<Record<string, string[]>>({});
 
   const fetchCategories = async () => {
     const [{ data: cats }, { data: links }] = await Promise.all([
@@ -111,13 +111,16 @@ export default function Employees() {
       supabase.from("employee_category_assignments").select("user_id, category_id"),
     ]);
     setCategories((cats as EmployeeCategory[]) || []);
-    setCategoryByUser(Object.fromEntries((links || []).map((l) => [l.user_id, l.category_id])));
+    const m: Record<string, string[]> = {};
+    (links || []).forEach((l) => (m[l.user_id] ||= []).push(l.category_id));
+    setCategoryByUser(m);
   };
 
-  const setEmployeeCategory = async (userId: string, categoryId: string) => {
-    const { error } = categoryId === "none"
-      ? await supabase.from("employee_category_assignments").delete().eq("user_id", userId)
-      : await supabase.from("employee_category_assignments").upsert({ user_id: userId, category_id: categoryId }, { onConflict: "user_id" });
+  const toggleEmployeeCategory = async (userId: string, categoryId: string) => {
+    const has = (categoryByUser[userId] || []).includes(categoryId);
+    const { error } = has
+      ? await supabase.from("employee_category_assignments").delete().eq("user_id", userId).eq("category_id", categoryId)
+      : await supabase.from("employee_category_assignments").insert({ user_id: userId, category_id: categoryId });
     if (error) {
       toast({ title: "Erro", description: "Não foi possível guardar a categoria", variant: "destructive" });
       return;
@@ -582,19 +585,20 @@ export default function Employees() {
                           <Briefcase className="h-3 w-3" />
                           <span>{employee.workOrdersCount || 0} OT atribuídas</span>
                         </div>
-                       <div className="flex items-center gap-2 text-xs">
-                         <span className="text-muted-foreground">Categoria:</span>
-                         <Select value={categoryByUser[employee.id] ?? "none"} onValueChange={(v) => setEmployeeCategory(employee.id, v)}>
-                           <SelectTrigger className="h-7 w-44 text-xs" aria-label={`Categoria de ${employee.name}`}>
-                             <SelectValue />
-                           </SelectTrigger>
-                           <SelectContent className="bg-popover z-50">
-                             <SelectItem value="none">Sem categoria</SelectItem>
-                             {categories.filter((c) => c.active || c.id === categoryByUser[employee.id]).map((c) => (
-                               <SelectItem key={c.id} value={c.id}>{c.name}{c.active ? "" : " (inativa)"}</SelectItem>
-                             ))}
-                           </SelectContent>
-                         </Select>
+                       <div className="flex flex-wrap items-center gap-2 text-xs">
+                         <span className="text-muted-foreground">Categorias:</span>
+                         <div className="flex flex-wrap gap-1">
+                           {categories.filter((c) => c.active || (categoryByUser[employee.id] || []).includes(c.id)).map((c) => {
+                             const on = (categoryByUser[employee.id] || []).includes(c.id);
+                             return (
+                               <button key={c.id} type="button" aria-pressed={on} onClick={() => toggleEmployeeCategory(employee.id, c.id)}
+                                 className={`rounded-full border px-2 py-0.5 ${on ? "bg-primary text-primary-foreground border-primary" : "text-muted-foreground"}`}>
+                                 {c.name}
+                               </button>
+                             );
+                           })}
+                           {categories.length === 0 && <span className="text-muted-foreground">nenhuma criada</span>}
+                         </div>
                        </div>
                        <p className="text-xs text-muted-foreground">
                         Registado: {formatDate(employee.created_at)}

@@ -288,6 +288,13 @@
       "when": 1796641581864,
       "tag": "0040_service_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796645830056,
+      "tag": "0041_multi_categories_per_assignment",
+      "breakpoints": true
     }
   ]
 }

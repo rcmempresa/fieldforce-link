@@ -238,7 +238,7 @@ export type Database = {
           {
             foreignKeyName: "employee_category_assignments_user_id_fkey"
             columns: ["user_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -1088,7 +1088,9 @@ export type Database = {
         Row: {
           assigned_at: string
           assigned_by: string | null
+          category_id: string | null
           id: string
+          service_type: string | null
           tecnico_status: string
           user_id: string
           work_order_id: string
@@ -1097,7 +1099,9 @@ export type Database = {
         Insert: {
           assigned_at?: string
           assigned_by?: string | null
+          category_id?: string | null
           id?: string
+          service_type?: string | null
           tecnico_status?: string
           user_id: string
           work_order_id: string
@@ -1105,7 +1109,9 @@ export type Database = {
         Update: {
           assigned_at?: string
           assigned_by?: string | null
+          category_id?: string | null
           id?: string
+          service_type?: string | null
           tecnico_status?: string
           user_id?: string
           work_order_id?: string
@@ -1116,6 +1122,13 @@ export type Database = {
             columns: ["assigned_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_assignments_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "employee_categories"
             referencedColumns: ["id"]
           },
           {
