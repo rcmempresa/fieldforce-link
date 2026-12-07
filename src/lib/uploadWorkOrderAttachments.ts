@@ -10,9 +10,8 @@ export async function uploadWorkOrderAttachments(workOrderId: string, files: Fil
     const path = `${workOrderId}/${Date.now()}-${Math.random().toString(36).substring(2)}.${ext}`;
     const { error: upErr } = await supabase.storage.from("work-order-attachments").upload(path, file);
     if (upErr) { console.error(upErr); continue; }
-    const { data: { publicUrl } } = supabase.storage.from("work-order-attachments").getPublicUrl(path);
     const { error } = await supabase.from("attachments").insert({
-      work_order_id: workOrderId, filename: file.name, url: publicUrl, uploaded_by: userData.user.id,
+      work_order_id: workOrderId, filename: file.name, url: path, uploaded_by: userData.user.id,
     });
     if (!error) ok++; else console.error(error);
   }
