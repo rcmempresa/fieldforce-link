@@ -641,6 +641,24 @@ export default function EmployeeDashboard() {
             </Card>
           </a>
 
+          <a
+            href="https://amperia-pro.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block"
+          >
+            <Card className="h-full border-accent/40 bg-accent/5 transition-colors hover:bg-accent/10">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Amperia Pro</CardTitle>
+                <ExternalLink className="h-4 w-4 text-accent" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-xl font-bold tracking-tight text-accent">AMPERIA</div>
+                <p className="text-xs text-muted-foreground">Abrir aplicação</p>
+              </CardContent>
+            </Card>
+          </a>
+
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Horas Laborais</CardTitle>

@@ -30,7 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Notifications } from "@/components/Notifications";
 import {
   BarChart,
   Bar,
@@ -57,6 +56,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   getBusyEmployeeIds,
   getSlot,
@@ -1087,9 +1087,6 @@ export default function ManagerDashboard() {
 
         <ContractDecisions />
 
-        {/* Notifications */}
-        <Notifications />
-
         {/* KPI Strip — most important glance metrics */}
         <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-8">
           <Card className="bg-gradient-to-br from-orange-500/10 to-background border-orange-500/30 hover:shadow-md transition-all">
@@ -1169,97 +1166,164 @@ export default function ManagerDashboard() {
           </Card>
         </div>
 
-        <ClientHourContracts />
+        <Tabs defaultValue="painel" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="painel">Painel</TabsTrigger>
+            <TabsTrigger value="estatisticas">Estatísticas</TabsTrigger>
+          </TabsList>
 
-        {/* Estatísticas — gráficos */}
-        <div className="space-y-3">
-          <h3 className="text-lg font-semibold tracking-tight">Estatísticas</h3>
-          <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">Melhores Clientes (horas trabalhadas)</CardTitle>
+          <TabsContent value="painel" className="space-y-6 mt-0">
+            {/* Calendar View */}
+            <Card className="hover:shadow-md transition-all duration-300">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CalendarIcon className="h-5 w-5 text-primary" />
+                  Calendário de Ordens de Trabalho
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                {clientHours.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-8 text-center">Sem dados de horas ainda.</p>
-                ) : (
-                  <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={clientHours} margin={{ top: 5, right: 10, left: -10, bottom: 40 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis
-                        dataKey="name"
-                        tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-                        angle={-25}
-                        textAnchor="end"
-                        interval={0}
-                      />
-                      <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
-                      <Tooltip
-                        formatter={(value: number) => [formatHours(value), "Horas"]}
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--popover))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "8px",
-                          color: "hsl(var(--popover-foreground))",
-                        }}
-                      />
-                      <Bar dataKey="hours" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">Serviços Mais Solicitados</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {serviceCounts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-8 text-center">Sem ordens de trabalho ainda.</p>
-                ) : (
-                  <ResponsiveContainer width="100%" height={260}>
-                    <PieChart>
-                      <Pie
-                        data={serviceCounts}
-                        dataKey="count"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={90}
-                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                        labelLine={false}
-                      >
-                        {serviceCounts.map((_, i) => (
-                          <Cell
-                            key={i}
-                            fill={[
-                              "hsl(var(--primary))",
-                              "hsl(var(--accent))",
-                              "hsl(var(--warning))",
-                              "hsl(var(--destructive))",
-                              "hsl(var(--muted-foreground))",
-                            ][i % 5]}
-                          />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="flex flex-col items-center gap-2">
+                    <Calendar
+                      mode="single"
+                      selected={selectedDate}
+                      onSelect={setSelectedDate}
+                      locale={pt}
+                      className="rounded-md border shadow-sm"
+                      modifiers={{
+                        hasOrders: (date) => hasOrdersOnDate(date)
+                      }}
+                      modifiersStyles={{
+                        hasOrders: {
+                          fontWeight: 'bold',
+                          backgroundColor: 'hsl(var(--primary) / 0.15)',
+                          color: 'hsl(var(--primary))',
+                          borderRadius: '0.375rem'
+                        }
+                      }}
+                      components={{
+                        DayContent: ({ date }) => {
+                          const oldest = getOrdersForDate(date)
+                            .filter((o) => isOpenStatus(o.status))
+                            .reduce((max, o) => Math.max(max, daysOpen(o.created_at)), 0);
+                          return (
+                            <div className="flex flex-col items-center leading-none">
+                              <span>{date.getDate()}</span>
+                              {oldest >= 14 ? (
+                                <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-destructive" title="Há OT aberta há 14+ dias" />
+                              ) : oldest >= 7 ? (
+                                <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-amber-500" title="Há OT aberta há 7+ dias" />
+                              ) : null}
+                            </div>
+                          );
+                        },
+                      }}
+                    />
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" /> OT aberta há 7+ dias</span>
+                      <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-destructive" /> OT aberta há 14+ dias</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-4 pb-3 border-b">
+                      <h4 className="font-semibold text-lg">
+                        {selectedDate ? format(selectedDate, "dd 'de' MMMM, yyyy", { locale: pt }) : "Selecione uma data"}
+                      </h4>
+                      {selectedDate && (() => {
+                        const absent = employees
+                          .map((e) => ({ e, b: findBlock(unavailabilities, e.id, toDayKey(selectedDate)) }))
+                          .filter((x) => x.b);
+                        return absent.length > 0 ? (
+                          <p className="text-xs text-destructive mt-1">
+                            Ausentes: {absent.map(({ e, b }) => `${reasonInfo(b!.reason).icon} ${e.name} (${reasonInfo(b!.reason).label})`).join(", ")}
+                          </p>
+                        ) : null;
+                      })()}
+                      {selectedDate && getOrdersForDate(selectedDate).length > 0 && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {getOrdersForDate(selectedDate).length} {getOrdersForDate(selectedDate).length === 1 ? 'ordem agendada' : 'ordens agendadas'}
+                        </p>
+                      )}
+                    </div>
+                    {selectedDate && getOrdersForDate(selectedDate).length > 0 ? (
+                      <div className="space-y-3">
+                        {getOrdersForDate(selectedDate).map((order) => (
+                          <div
+                            key={order.id}
+                            className="rounded-lg border p-3 hover:bg-muted/50 hover:shadow-sm cursor-pointer transition-all duration-200"
+                            onClick={() => navigate(`/work-orders/${order.id}`)}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <p className="font-semibold text-sm">{order.reference}</p>
+                                  <DaysOpenBadge createdAt={order.created_at} status={order.status} />
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-0.5">{order.title}</p>
+                                {order.client_name && (
+                                  <p className="text-xs text-muted-foreground">
+                                    Cliente: {order.client_name}
+                                  </p>
+                                )}
+                                <p className="text-xs mt-0.5 flex items-center gap-1">
+                                  <Users className="h-3 w-3 text-muted-foreground" />
+                                  {(order as any).assigned_names?.length
+                                    ? <span className="font-medium">{(order as any).assigned_names.join(", ")}</span>
+                                    : <span className="text-destructive font-medium">Sem técnico</span>}
+                                </p>
+                                <div className="flex items-center gap-3 mt-1">
+                                  {order.scheduled_date && (
+                                    <p className="text-xs font-semibold text-primary">
+                                      {format(new Date(order.scheduled_date), "HH:mm", { locale: pt })}
+                                    </p>
+                                  )}
+                                  {order.total_hours !== undefined && order.total_hours > 0 && (
+                                    <p className="text-xs font-medium text-accent flex items-center gap-1">
+                                      <Clock className="h-3 w-3" />
+                                      {formatHours(order.total_hours)} total
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusColor(order.status)}`}>
+                                {getStatusLabel(order.status)}
+                              </span>
+                            </div>
+                            {order.employee_hours && order.employee_hours.length > 0 && (
+                              <div className="mt-2 pt-2 border-t border-dashed">
+                                <p className="text-xs text-muted-foreground mb-1">Horas por funcionário:</p>
+                                <div className="flex flex-wrap gap-2">
+                                  {order.employee_hours.map((emp) => (
+                                    <span
+                                      key={emp.user_id}
+                                      className="inline-flex items-center gap-1 text-xs bg-muted px-2 py-0.5 rounded-full"
+                                    >
+                                      <span className="text-muted-foreground">{emp.name}:</span>
+                                      <span className="font-medium">{formatHours(emp.hours)}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         ))}
-                      </Pie>
-                      <Tooltip
-                        formatter={(value: number, name: string) => [`${value} OTs`, name]}
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--popover))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "8px",
-                          color: "hsl(var(--popover-foreground))",
-                        }}
-                      />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                )}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <CalendarIcon className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
+                        <p className="text-sm text-muted-foreground">
+                          {selectedDate
+                            ? "Nenhuma ordem agendada para esta data"
+                            : "Selecione uma data no calendário"}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </CardContent>
             </Card>
-          </div>
-        </div>
+
+            <ClientHourContracts />
 
         {/* Quick Actions */}
         <div className="space-y-3">
@@ -1644,196 +1708,96 @@ export default function ManagerDashboard() {
           );
         })()}
 
+          </TabsContent>
 
-        {/* Recent Work Orders */}
-        <Card className="hover:shadow-md transition-all duration-300">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ClipboardList className="h-5 w-5 text-primary" />
-              Ordens de Trabalho Recentes
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {recentOrders.length === 0 ? (
-              <div className="text-center py-12">
-                <ClipboardList className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
-                <p className="text-muted-foreground">Nenhuma ordem de trabalho encontrada</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {recentOrders.map((order) => (
-                  <div 
-                    key={order.id} 
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border p-4 hover:bg-muted/50 hover:shadow-sm transition-all duration-200 cursor-pointer"
-                    onClick={() => navigate(`/work-orders/${order.id}`)}
-                  >
-                    <div className="space-y-1 flex-1">
-                      <p className="font-semibold text-foreground">{order.reference}</p>
-                      <p className="text-sm text-muted-foreground">{order.title}</p>
-                    </div>
-                    <div className="flex items-center gap-3 justify-between sm:justify-end">
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusColor(order.status)}`}>
-                        {getStatusLabel(order.status)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Calendar View */}
-        <Card className="hover:shadow-md transition-all duration-300">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5 text-primary" />
-              Calendário de Ordens de Trabalho
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="flex justify-center">
-                <Calendar
-                  mode="single"
-                  selected={selectedDate}
-                  onSelect={setSelectedDate}
-                  locale={pt}
-                  className="rounded-md border shadow-sm"
-                  modifiers={{
-                    hasOrders: (date) => hasOrdersOnDate(date)
-                  }}
-                  modifiersStyles={{
-                    hasOrders: {
-                      fontWeight: 'bold',
-                      backgroundColor: 'hsl(var(--primary) / 0.15)',
-                      color: 'hsl(var(--primary))',
-                      borderRadius: '0.375rem'
-                    }
-                  }}
-                  components={{
-                    DayContent: ({ date }) => {
-                      const oldest = getOrdersForDate(date)
-                        .filter((o) => isOpenStatus(o.status))
-                        .reduce((max, o) => Math.max(max, daysOpen(o.created_at)), 0);
-                      return (
-                        <div className="flex flex-col items-center leading-none">
-                          <span>{date.getDate()}</span>
-                          {oldest >= 14 ? (
-                            <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-destructive" title="Há OT aberta há 14+ dias" />
-                          ) : oldest >= 7 ? (
-                            <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-amber-500" title="Há OT aberta há 7+ dias" />
-                          ) : null}
-                        </div>
-                      );
-                    },
-                  }}
-                />
-                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" /> OT aberta há 7+ dias</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-destructive" /> OT aberta há 14+ dias</span>
-                </div>
-              </div>
-              <div>
-                <div className="mb-4 pb-3 border-b">
-                  <h4 className="font-semibold text-lg">
-                    {selectedDate ? format(selectedDate, "dd 'de' MMMM, yyyy", { locale: pt }) : "Selecione uma data"}
-                  </h4>
-                  {selectedDate && (() => {
-                    const absent = employees
-                      .map((e) => ({ e, b: findBlock(unavailabilities, e.id, toDayKey(selectedDate)) }))
-                      .filter((x) => x.b);
-                    return absent.length > 0 ? (
-                      <p className="text-xs text-destructive mt-1">
-                        Ausentes: {absent.map(({ e, b }) => `${reasonInfo(b!.reason).icon} ${e.name} (${reasonInfo(b!.reason).label})`).join(", ")}
-                      </p>
-                    ) : null;
-                  })()}
-                  {selectedDate && getOrdersForDate(selectedDate).length > 0 && (
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {getOrdersForDate(selectedDate).length} {getOrdersForDate(selectedDate).length === 1 ? 'ordem agendada' : 'ordens agendadas'}
-                    </p>
+          <TabsContent value="estatisticas" className="space-y-6 mt-0">
+            <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Melhores Clientes (horas trabalhadas)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {clientHours.length === 0 ? (
+                    <p className="text-sm text-muted-foreground py-8 text-center">Sem dados de horas ainda.</p>
+                  ) : (
+                    <ResponsiveContainer width="100%" height={260}>
+                      <BarChart data={clientHours} margin={{ top: 5, right: 10, left: -10, bottom: 40 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                        <XAxis
+                          dataKey="name"
+                          tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                          angle={-25}
+                          textAnchor="end"
+                          interval={0}
+                        />
+                        <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                        <Tooltip
+                          formatter={(value: number) => [formatHours(value), "Horas"]}
+                          contentStyle={{
+                            backgroundColor: "hsl(var(--popover))",
+                            border: "1px solid hsl(var(--border))",
+                            borderRadius: "8px",
+                            color: "hsl(var(--popover-foreground))",
+                          }}
+                        />
+                        <Bar dataKey="hours" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
                   )}
-                </div>
-                {selectedDate && getOrdersForDate(selectedDate).length > 0 ? (
-                  <div className="space-y-3">
-                    {getOrdersForDate(selectedDate).map((order) => (
-                      <div
-                        key={order.id}
-                        className="rounded-lg border p-3 hover:bg-muted/50 hover:shadow-sm cursor-pointer transition-all duration-200"
-                        onClick={() => navigate(`/work-orders/${order.id}`)}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <p className="font-semibold text-sm">{order.reference}</p>
-                              <DaysOpenBadge createdAt={order.created_at} status={order.status} />
-                            </div>
-                            <p className="text-xs text-muted-foreground mt-0.5">{order.title}</p>
-                            {order.client_name && (
-                              <p className="text-xs text-muted-foreground">
-                                Cliente: {order.client_name}
-                              </p>
-                            )}
-                            <p className="text-xs mt-0.5 flex items-center gap-1">
-                              <Users className="h-3 w-3 text-muted-foreground" />
-                              {(order as any).assigned_names?.length
-                                ? <span className="font-medium">{(order as any).assigned_names.join(", ")}</span>
-                                : <span className="text-destructive font-medium">Sem técnico</span>}
-                            </p>
-                            <div className="flex items-center gap-3 mt-1">
-                              {order.scheduled_date && (
-                                <p className="text-xs font-semibold text-primary">
-                                  {format(new Date(order.scheduled_date), "HH:mm", { locale: pt })}
-                                </p>
-                              )}
-                              {order.total_hours !== undefined && order.total_hours > 0 && (
-                                <p className="text-xs font-medium text-accent flex items-center gap-1">
-                                  <Clock className="h-3 w-3" />
-                                  {formatHours(order.total_hours)} total
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusColor(order.status)}`}>
-                            {getStatusLabel(order.status)}
-                          </span>
-                        </div>
-                        
-                        {/* Individual employee hours */}
-                        {order.employee_hours && order.employee_hours.length > 0 && (
-                          <div className="mt-2 pt-2 border-t border-dashed">
-                            <p className="text-xs text-muted-foreground mb-1">Horas por funcionário:</p>
-                            <div className="flex flex-wrap gap-2">
-                              {order.employee_hours.map((emp) => (
-                                <span 
-                                  key={emp.user_id}
-                                  className="inline-flex items-center gap-1 text-xs bg-muted px-2 py-0.5 rounded-full"
-                                >
-                                  <span className="text-muted-foreground">{emp.name}:</span>
-                                  <span className="font-medium">{formatHours(emp.hours)}</span>
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-8">
-                    <CalendarIcon className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
-                    <p className="text-sm text-muted-foreground">
-                      {selectedDate 
-                        ? "Nenhuma ordem agendada para esta data" 
-                        : "Selecione uma data no calendário"}
-                    </p>
-                  </div>
-                )}
-              </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Serviços Mais Solicitados</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {serviceCounts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground py-8 text-center">Sem ordens de trabalho ainda.</p>
+                  ) : (
+                    <ResponsiveContainer width="100%" height={260}>
+                      <PieChart>
+                        <Pie
+                          data={serviceCounts}
+                          dataKey="count"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          outerRadius={90}
+                          label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                          labelLine={false}
+                        >
+                          {serviceCounts.map((_, i) => (
+                            <Cell
+                              key={i}
+                              fill={[
+                                "hsl(var(--primary))",
+                                "hsl(var(--accent))",
+                                "hsl(var(--warning))",
+                                "hsl(var(--destructive))",
+                                "hsl(var(--muted-foreground))",
+                              ][i % 5]}
+                            />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(value: number, name: string) => [`${value} OTs`, name]}
+                          contentStyle={{
+                            backgroundColor: "hsl(var(--popover))",
+                            border: "1px solid hsl(var(--border))",
+                            borderRadius: "8px",
+                            color: "hsl(var(--popover-foreground))",
+                          }}
+                        />
+                        <Legend />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
+                </CardContent>
+              </Card>
             </div>
-          </CardContent>
-        </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
       <AlertDialog
