@@ -1,7 +1,6 @@
 export const SERVICE_TYPE_OPTIONS = [
   { code: "warranty", label: "Garantia" },
-  { code: "labor_official", label: "Cedência de mão de obra Laboral Oficial" },
-  { code: "labor_helper", label: "Cedência de mão de obra Laboral Ajudante" },
+  { code: "labor", label: "Cedência de mão de obra" },
   { code: "install_ac", label: "Instalação de ar-condicionado" },
   { code: "install_heat_pump", label: "Instalação de bomba calor AQS" },
   { code: "repair_appliances", label: "Reparação de eletrodomésticos" },
@@ -16,6 +15,8 @@ export const LEGACY_SERVICE_TYPES: Record<string, string> = {
   repair: "Reparação",
   installation: "Instalação",
   maintenance: "Manutenção",
+  labor_official: "Cedência MO Oficial",
+  labor_helper: "Cedência MO Ajudante",
 };
 
 export const SERVICE_TYPE_LABELS: Record<string, string> = {
