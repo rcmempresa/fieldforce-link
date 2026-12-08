@@ -1,96 +1,97 @@
+/* Google Fonts — Space Grotesk (títulos) + DM Sans (corpo) */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
-All colors MUST be HSL.
-*/
-
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
+    /* Light mode — premium clean */
+    --background: 220 25% 98%;
+    --foreground: 231 35% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 231 35% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 231 35% 12%;
 
-    --primary: 217 91% 60%;
+    --primary: 234 72% 55%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 220 20% 94%;
+    --secondary-foreground: 231 35% 12%;
 
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 220 20% 94%;
+    --muted-foreground: 220 15% 46%;
 
-    --accent: 142 76% 36%;
+    --accent: 190 95% 32%;
     --accent-foreground: 0 0% 100%;
 
-    --warning: 48 96% 53%;
-    --warning-foreground: 222 47% 11%;
+    --warning: 36 95% 50%;
+    --warning-foreground: 231 35% 12%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 55%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 217 91% 60%;
+    --border: 220 20% 88%;
+    --input: 220 20% 88%;
+    --ring: 234 72% 55%;
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 222 47% 11%;
-    --sidebar-primary: 217 91% 60%;
+    --sidebar-background: 220 25% 97%;
+    --sidebar-foreground: 231 35% 12%;
+    --sidebar-primary: 234 72% 55%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 40% 96%;
-    --sidebar-accent-foreground: 222 47% 11%;
-    --sidebar-border: 214 32% 91%;
-    --sidebar-ring: 217 91% 60%;
+    --sidebar-accent: 220 20% 94%;
+    --sidebar-accent-foreground: 231 35% 12%;
+    --sidebar-border: 220 20% 88%;
+    --sidebar-ring: 234 72% 55%;
   }
 
   .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
+    /* Dark mode — OLED futurista */
+    --background: 231 30% 5%;
+    --foreground: 220 15% 93%;
 
-    --card: 217 33% 17%;
-    --card-foreground: 210 40% 98%;
+    --card: 231 25% 8%;
+    --card-foreground: 220 15% 93%;
 
-    --popover: 217 33% 17%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 231 25% 10%;
+    --popover-foreground: 220 15% 93%;
 
-    --primary: 217 91% 60%;
+    --primary: 234 72% 63%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 231 20% 13%;
+    --secondary-foreground: 220 15% 93%;
 
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 231 20% 13%;
+    --muted-foreground: 220 10% 55%;
 
-    --accent: 142 76% 36%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 190 100% 42%;
+    --accent-foreground: 231 30% 5%;
 
-    --warning: 48 96% 53%;
-    --warning-foreground: 222 47% 11%;
+    --warning: 36 95% 60%;
+    --warning-foreground: 231 30% 5%;
 
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 217 91% 60%;
+    --border: 231 25% 16%;
+    --input: 231 25% 14%;
+    --ring: 234 72% 63%;
 
-    --sidebar-background: 222 47% 11%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 217 91% 60%;
+    --sidebar-background: 231 30% 4%;
+    --sidebar-foreground: 220 15% 93%;
+    --sidebar-primary: 234 72% 63%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 217 33% 17%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 217 33% 17%;
-    --sidebar-ring: 217 91% 60%;
+    --sidebar-accent: 231 20% 13%;
+    --sidebar-accent-foreground: 220 15% 93%;
+    --sidebar-border: 231 25% 14%;
+    --sidebar-ring: 234 72% 63%;
   }
 }
 
@@ -101,9 +102,58 @@ All colors MUST be HSL.
 
   body {
     @apply bg-background text-foreground;
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    letter-spacing: -0.02em;
   }
 
   #lovable-badge {
     display: none !important;
+  }
+}
+
+@layer utilities {
+  /* Glassmorphism */
+  .glass {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  /* Glow effects */
+  .glow-primary {
+    box-shadow: 0 0 24px -4px hsl(var(--primary) / 0.65), 0 0 8px -2px hsl(var(--primary) / 0.35);
+  }
+
+  .glow-accent {
+    box-shadow: 0 0 24px -4px hsl(var(--accent) / 0.6), 0 0 8px -2px hsl(var(--accent) / 0.3);
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Mesh gradient background — blobs de luz subtis */
+  .mesh-bg {
+    background-color: hsl(var(--background));
+    background-image:
+      radial-gradient(ellipse 70% 60% at 10% 10%, hsl(var(--primary) / 0.07) 0%, transparent 65%),
+      radial-gradient(ellipse 55% 45% at 90% 90%, hsl(var(--accent) / 0.05) 0%, transparent 65%);
+  }
+
+  /* Nav active glow indicator */
+  .nav-active {
+    @apply bg-primary/15 text-primary;
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.25);
   }
 }

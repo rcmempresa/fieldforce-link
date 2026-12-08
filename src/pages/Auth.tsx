@@ -72,13 +72,15 @@ export default function Auth() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/5 via-background to-accent/5 p-4">
-      <Card className="w-full max-w-md">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4 mesh-bg">
+      <div className="pointer-events-none absolute -left-40 top-0 h-[500px] w-[500px] rounded-full bg-primary/8 blur-[100px]" />
+      <div className="pointer-events-none absolute -right-40 bottom-0 h-[400px] w-[400px] rounded-full bg-accent/8 blur-[80px]" />
+      <Card className="relative w-full max-w-md border-border/50 shadow-2xl dark:bg-card/70 dark:backdrop-blur-xl dark:border-white/8 dark:shadow-black/60">
         <CardHeader className="space-y-2 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary">
-            <ClipboardList className="h-6 w-6 text-primary-foreground" />
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent glow-primary">
+            <ClipboardList className="h-7 w-7 text-white" />
           </div>
-          <CardTitle className="text-2xl">Gestão de Ordens de Trabalho</CardTitle>
+          <CardTitle className="text-2xl tracking-tight">Gestão de Ordens de Trabalho</CardTitle>
           <CardDescription>Sistema de gestão completo para Nuno Robinson</CardDescription>
         </CardHeader>
         <CardContent>

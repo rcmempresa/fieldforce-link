@@ -104,8 +104,8 @@ export function DashboardLayout({ children, title }: DashboardLayoutProps) {
   const homeRoute = navItems[0]?.to ?? "/";
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-background">
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <div className="min-h-screen overflow-x-hidden mesh-bg">
+      <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl">
         <div className="container flex h-16 items-center gap-3">
           {navItems.length > 1 && (
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -122,10 +122,10 @@ export function DashboardLayout({ children, title }: DashboardLayoutProps) {
                       to={item.to}
                       onClick={() => setMobileOpen(false)}
                       className={cn(
-                        "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
                         isActive(item.to)
-                          ? "bg-primary/10 text-primary"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                          ? "nav-active"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                       )}
                     >
                       <item.icon className="h-4 w-4" />
@@ -137,12 +137,12 @@ export function DashboardLayout({ children, title }: DashboardLayoutProps) {
             </Sheet>
           )}
 
-          <Link to={homeRoute} className="flex items-center gap-2 shrink-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-              <ClipboardList className="h-5 w-5 text-primary-foreground" />
+          <Link to={homeRoute} className="flex items-center gap-2.5 shrink-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent glow-primary">
+              <ClipboardList className="h-5 w-5 text-white" />
             </div>
             <div className="hidden sm:block">
-              <h1 className="text-base font-semibold leading-tight">{title}</h1>
+              <h1 className="text-base font-semibold leading-tight tracking-tight">{title}</h1>
               {profile && role && (
                 <p className="text-xs text-muted-foreground">{getRoleName(role)}</p>
               )}
@@ -156,10 +156,10 @@ export function DashboardLayout({ children, title }: DashboardLayoutProps) {
                   key={item.to}
                   to={item.to}
                   className={cn(
-                    "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
+                    "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition-all duration-200",
                     isActive(item.to)
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "nav-active"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   )}
                 >
                   <item.icon className="h-4 w-4" />
@@ -214,7 +214,7 @@ export function DashboardLayout({ children, title }: DashboardLayoutProps) {
         </div>
       </header>
 
-      <main className="container min-w-0 px-3 py-6 sm:px-8">{children}</main>
+      <main className="container relative z-10 min-w-0 px-3 py-6 sm:px-8">{children}</main>
     </div>
   );
 }
