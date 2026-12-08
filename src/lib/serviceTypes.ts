@@ -8,6 +8,8 @@ export const SERVICE_TYPE_OPTIONS = [
   { code: "repair_refrigeration", label: "Reparação de equipamentos de refrigeração" },
   { code: "repair_electrical", label: "Reparação de instalações elétricas" },
   { code: "repair_heat_pump", label: "Reparação de bomba calor AQS" },
+  { code: "cctv_alarm", label: "CCTV & Alarmes" },
+  { code: "contract_lido_sol", label: "Contrato Lido Sol II" },
 ] as const;
 
 /** Old types: kept only for history and statistics, never offered for new OTs. */
