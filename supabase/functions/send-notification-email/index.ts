@@ -83,12 +83,15 @@ async function loadMaterialAttachments(supabaseAdmin: any, items?: { path: strin
   const out: any[] = [];
   for (const it of (items || []).slice(0, 10)) {
     if (!it?.path || typeof it.path !== "string") continue;
-    const { data: blob, error } = await supabaseAdmin.storage.from("work-order-attachments").download(it.path);
-    if (error || !blob) { console.error("attachment download failed", it.path, error); continue; }
+    // Sanitizar path: remover traversal e garantir formato UUID/ficheiro
+    const safePath = it.path.replace(/\.\./g, "").replace(/^\/+/, "").split("?")[0];
+    if (!safePath || !/^[0-9a-f-]{36}\//.test(safePath)) continue;
+    const { data: blob, error } = await supabaseAdmin.storage.from("work-order-attachments").download(safePath);
+    if (error || !blob) { console.error("attachment download failed", safePath, error); continue; }
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let bin = "";
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    out.push({ filename: it.filename || it.path.split("/").pop(), content: btoa(bin) });
+    out.push({ filename: it.filename || safePath.split("/").pop(), content: btoa(bin) });
   }
   return out;
 }
@@ -401,6 +404,25 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
+    // Verificar autenticação — só utilizadores autenticados podem enviar emails
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Não autorizado" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const callerClient = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      { global: { headers: { Authorization: authHeader } } }
+    );
+    const { data: { user: caller }, error: authError } = await callerClient.auth.getUser();
+    if (authError || !caller) {
+      return new Response(JSON.stringify({ error: "Não autorizado" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -777,7 +799,13 @@ const handler = async (req: Request): Promise<Response> => {
         return decodeURIComponent(p.split("?")[0]);
       };
       const files: Array<{ path: string; filename: string }> = [];
-      if (data.pdfUrl) files.push({ path: toPath(data.pdfUrl), filename: `${data.workOrderReference}_concluido.pdf` });
+      if (data.pdfUrl) {
+        const p = toPath(data.pdfUrl);
+        // Validar que o path pertence à OT correcta (começa com workOrderId/)
+        if (!workOrderId || p.startsWith(`${workOrderId}/`)) {
+          files.push({ path: p, filename: `${data.workOrderReference}_concluido.pdf` });
+        }
+      }
       if (workOrderId) {
         const { data: reports } = await supabaseAdmin
           .from("maintenance_reports")
