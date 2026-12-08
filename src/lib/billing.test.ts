@@ -42,4 +42,15 @@ describe("computeBilling", () => {
     const b = computeBilling([lab("u1")], { u1: ["aj"] }, rates, ["repair_refrigeration", "repair_electrical"], { u1: { service_type: "repair_electrical" } });
     expect(b.lines[0].reference).toBe("NR0899");
   });
+  it("categoria do técnico para o serviço escolhido é usada automaticamente", () => {
+    const sc = { u1: { repair_refrigeration: "aj", repair_electrical: "of" } };
+    const b = computeBilling([lab("u1")], { u1: ["of", "aj"] }, rates, RF, { u1: { service_type: "repair_refrigeration" } }, sc);
+    expect(b.lines[0].reference).toBe("NR0896");
+    expect(b.lines[0].needsCategory).toBe(false);
+  });
+  it("serviço indicado na sessão prevalece sobre o da OT", () => {
+    const sc = { u1: { repair_refrigeration: "of", repair_electrical: "aj" } };
+    const b = computeBilling([{ ...lab("u1"), service_type: "repair_electrical" }, lab("u1", 2)], { u1: ["of", "aj"] }, rates, RF, { u1: { service_type: "repair_refrigeration" } }, sc);
+    expect(b.lines.map((l) => l.reference).sort()).toEqual(["NR0760", "NR0899"]);
+  });
 });

@@ -21,6 +21,7 @@ import { entryRegime } from "@/lib/workRegime";
 import { EmployeeUnavailabilityDialog } from "@/components/employees/EmployeeUnavailabilityDialog";
 import { useUnavailabilities } from "@/hooks/useUnavailabilities";
 import { findBlock, reasonInfo, toDay } from "@/lib/unavailability";
+import { EmployeeServiceCategoriesDialog } from "@/components/employees/EmployeeServiceCategoriesDialog";
 import { EmployeeCategoriesDialog, type EmployeeCategory } from "@/components/employees/EmployeeCategoriesDialog";
 
 import {
@@ -108,7 +109,7 @@ export default function Employees() {
   const fetchCategories = async () => {
     const [{ data: cats }, { data: links }] = await Promise.all([
       supabase.from("employee_categories").select("id, name, active, hourly_rate").order("name"),
-      supabase.from("employee_category_assignments").select("user_id, category_id"),
+      supabase.from("employee_category_assignments").select("user_id, category_id").is("service_type", null),
     ]);
     setCategories((cats as EmployeeCategory[]) || []);
     const m: Record<string, string[]> = {};
@@ -119,7 +120,7 @@ export default function Employees() {
   const toggleEmployeeCategory = async (userId: string, categoryId: string) => {
     const has = (categoryByUser[userId] || []).includes(categoryId);
     const { error } = has
-      ? await supabase.from("employee_category_assignments").delete().eq("user_id", userId).eq("category_id", categoryId)
+      ? await supabase.from("employee_category_assignments").delete().eq("user_id", userId).eq("category_id", categoryId).is("service_type", null)
       : await supabase.from("employee_category_assignments").insert({ user_id: userId, category_id: categoryId });
     if (error) {
       toast({ title: "Erro", description: "Não foi possível guardar a categoria", variant: "destructive" });
@@ -599,6 +600,7 @@ export default function Employees() {
                            })}
                            {categories.length === 0 && <span className="text-muted-foreground">nenhuma criada</span>}
                          </div>
+                         {categories.length > 0 && <EmployeeServiceCategoriesDialog userId={employee.id} name={employee.name} categories={categories} />}
                        </div>
                        <p className="text-xs text-muted-foreground">
                         Registado: {formatDate(employee.created_at)}
