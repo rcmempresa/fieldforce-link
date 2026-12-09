@@ -1490,6 +1490,16 @@ export type Database = {
           work_regime: string
         }[]
       }
+      my_work_orders_team: {
+        Args: { _wo_ids: string[] }
+        Returns: {
+          assigned: boolean
+          hours: number
+          name: string
+          user_id: string
+          work_order_id: string
+        }[]
+      }
       pause_work_order: {
         Args: {
           _entry: string

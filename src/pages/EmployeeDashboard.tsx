@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ClipboardList, Clock, CheckCircle, CalendarDays, Pause, Play, PlayCircle, ChevronLeft, ChevronRight, Filter, FileText, Zap, Wind, Cog, Camera, ExternalLink } from "lucide-react";
+import { Users, ClipboardList, Clock, CheckCircle, CalendarDays, Pause, Play, PlayCircle, ChevronLeft, ChevronRight, Filter, FileText, Zap, Wind, Cog, Camera, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CompleteWorkOrderDialog } from "@/components/work-orders/CompleteWorkOrderDialog";
 import { PauseWorkOrderDialog } from "@/components/work-orders/PauseWorkOrderDialog";
@@ -48,6 +48,8 @@ interface WorkOrder {
   has_been_started?: boolean;
   total_hours_worked?: number;
   missing_material?: boolean;
+  assigned_names?: string[];
+  employee_hours?: { user_id: string; name: string; hours: number }[];
 }
 
 interface Stats {
@@ -186,6 +188,20 @@ export default function EmployeeDashboard() {
           };
         })
         .filter(Boolean);
+      const ids = orders.map((o: any) => o.id);
+      if (ids.length) {
+        const { data: team } = await supabase.rpc("my_work_orders_team" as any, { _wo_ids: ids });
+        const byWo = new Map<string, any[]>();
+        ((team as any[]) || []).forEach((r) => {
+          if (!byWo.has(r.work_order_id)) byWo.set(r.work_order_id, []);
+          byWo.get(r.work_order_id)!.push(r);
+        });
+        orders.forEach((o: any) => {
+          const rows = byWo.get(o.id) || [];
+          o.assigned_names = rows.filter((r) => r.assigned).map((r) => r.name);
+          o.employee_hours = rows.filter((r) => Number(r.hours) > 0).map((r) => ({ user_id: r.user_id, name: r.name, hours: Number(r.hours) }));
+        });
+      }
       setAssignedOrders(orders);
     } finally {
       setLoadingOrders(false);
@@ -859,9 +875,36 @@ export default function EmployeeDashboard() {
                           Cliente: {order.client_name}
                         </p>
                       )}
-                      <p className="text-xs text-muted-foreground">
-                        {format(new Date(order.scheduled_date), "HH:mm")}
+                      <p className="text-xs flex items-center gap-1">
+                        <Users className="h-3 w-3 text-muted-foreground" />
+                        {order.assigned_names?.length
+                          ? <span className="font-medium">{order.assigned_names.join(", ")}</span>
+                          : <span className="text-destructive font-medium">Sem técnico</span>}
                       </p>
+                      <div className="flex items-center gap-3">
+                        <p className="text-xs font-semibold text-primary">
+                          {format(new Date(order.scheduled_date), "HH:mm")}
+                        </p>
+                        {order.total_hours_worked > 0 && (
+                          <p className="text-xs font-medium text-accent flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {formatHours(order.total_hours_worked)} total
+                          </p>
+                        )}
+                      </div>
+                      {order.employee_hours && order.employee_hours.length > 0 && (
+                        <div className="pt-2 border-t border-dashed">
+                          <p className="text-xs text-muted-foreground mb-1">Horas por funcionário:</p>
+                          <div className="flex flex-wrap gap-2">
+                            {order.employee_hours.map((emp) => (
+                              <span key={emp.user_id} className="inline-flex items-center gap-1 text-xs bg-muted px-2 py-0.5 rounded-full">
+                                <span className="text-muted-foreground">{emp.name}:</span>
+                                <span className="font-medium">{formatHours(emp.hours)}</span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
