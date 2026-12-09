@@ -1279,6 +1279,39 @@ export type Database = {
           },
         ]
       }
+      work_order_travel: {
+        Row: {
+          id: string
+          quantity: number
+          regime: string
+          updated_at: string | null
+          work_order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          quantity?: number
+          regime: string
+          updated_at?: string | null
+          work_order_id: string
+        }
+        Update: {
+          id?: string
+          quantity?: number
+          regime?: string
+          updated_at?: string | null
+          work_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_order_travel_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_orders: {
         Row: {
           address: string | null
