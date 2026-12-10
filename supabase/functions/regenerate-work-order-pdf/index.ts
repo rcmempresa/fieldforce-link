@@ -9,6 +9,7 @@ const SERVICE_TYPE_LABELS: Record<string, string> = {
   repair_appliances: "Repara\u00E7\u00E3o de eletrodom\u00E9sticos", repair_industrial: "Repara\u00E7\u00E3o de equipamentos industriais",
   repair_refrigeration: "Repara\u00E7\u00E3o de equipamentos de refrigera\u00E7\u00E3o", repair_electrical: "Repara\u00E7\u00E3o de instala\u00E7\u00F5es el\u00E9tricas",
   repair_heat_pump: "Repara\u00E7\u00E3o de bomba calor AQS",
+  labor: "Ced\u00EAncia de m\u00E3o de obra", cctv_alarm: "CCTV & Alarmes", contract_lido_sol: "Contrato Lido Sol II",
 };
 function serviceTypesText(wo: any): string {
   const types: string[] = wo.service_types?.length ? wo.service_types : wo.service_type ? [wo.service_type] : [];

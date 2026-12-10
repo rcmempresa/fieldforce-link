@@ -4,7 +4,7 @@ import { z } from "npm:zod@3.25.76";
 import { jsPDF } from "npm:jspdf@2.5.2";
 import { drawQuotePdf } from "../_shared/quotePdf.ts";
 import { anyChannelSent, channelsFor, computeQuoteTotals, normalizeWhatsappNumber } from "../_shared/quoteDelivery.ts";
-const SERVICE_TYPE_CODES = ["warranty", "labor_official", "labor_helper", "install_ac", "install_heat_pump", "repair_appliances", "repair_industrial", "repair_refrigeration", "repair_electrical", "repair_heat_pump", "repair", "maintenance", "installation"] as const;
+const SERVICE_TYPE_CODES = ["warranty", "labor", "cctv_alarm", "contract_lido_sol", "labor_official", "labor_helper", "install_ac", "install_heat_pump", "repair_appliances", "repair_industrial", "repair_refrigeration", "repair_electrical", "repair_heat_pump", "repair", "maintenance", "installation"] as const;
 const serviceTypeInput = z.enum(SERVICE_TYPE_CODES);
 const serviceTypesInput = z.array(serviceTypeInput).min(1).max(10);
 function legacyServiceType(types: string[]): "repair" | "maintenance" | "installation" | "warranty" {
