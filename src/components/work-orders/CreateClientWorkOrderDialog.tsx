@@ -129,7 +129,7 @@ export function CreateClientWorkOrderDialog({
         title: exhausted ? "Horas do contrato esgotadas" : "Erro",
         description: exhausted
           ? "Já utilizou todas as horas contratadas este ano. Contacte o gerente para desbloquear."
-          : "Erro ao criar solicitação",
+          : `Erro ao criar solicitação: ${workOrderError.message}`,
         variant: "destructive",
       });
       return;

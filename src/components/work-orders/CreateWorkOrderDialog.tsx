@@ -249,7 +249,11 @@ export function CreateWorkOrderDialog({
     setLoading(true);
 
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      setLoading(false);
+      toast({ title: "Sessão expirada", description: "Entre novamente e repita.", variant: "destructive" });
+      return;
+    }
 
     // Create work order
     const { data: workOrder, error: workOrderError } = await supabase
@@ -271,9 +275,10 @@ export function CreateWorkOrderDialog({
 
     if (workOrderError) {
       setLoading(false);
+      console.error("Error creating work order:", workOrderError);
       toast({
-        title: "Erro",
-        description: "Erro ao criar ordem de trabalho",
+        title: "Erro ao criar ordem de trabalho",
+        description: workOrderError.message || "Erro desconhecido",
         variant: "destructive",
       });
       return;
