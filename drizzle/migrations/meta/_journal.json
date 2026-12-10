@@ -309,6 +309,13 @@
       "when": 1796828975526,
       "tag": "0043_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796912825658,
+      "tag": "0044_extend_service_types_check",
+      "breakpoints": true
     }
   ]
 }

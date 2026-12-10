@@ -1,0 +1,2 @@
+ALTER TABLE public.work_orders DROP CONSTRAINT work_orders_service_types_valid;
+ALTER TABLE public.work_orders ADD CONSTRAINT work_orders_service_types_valid CHECK (service_types <@ ARRAY['warranty','labor','labor_official','labor_helper','install_ac','install_heat_pump','repair_appliances','repair_industrial','repair_refrigeration','repair_electrical','repair_heat_pump','cctv_alarm','contract_lido_sol','repair','installation','maintenance']::text[]);
