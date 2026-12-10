@@ -6,7 +6,7 @@
 - O ecrã mostra sempre «Erro ao criar ordem de trabalho» e esconde a razão verdadeira, por isso não consigo ver a causa daqui.
 
 ## Passos
-1. Mostrar no aviso de erro a razão verdadeira (ex.: horas do cliente esgotadas, permissão, campo em falta), nas janelas de criação do gerente e do cliente, e registá-la na consola.
+1. Mostrar no aviso de erro a razão verdadeira (ex.: horas do cliente esgotadas, permissão, campo em falta), na janela de criação do gerente (e também na do cliente, por prevenção), e registá-la na consola.
 2. Pedir para repetir a criação de uma OT e, com a mensagem real, corrigir a causa no mesmo passo.
 3. Confirmar no ecrã que a OT é criada, com equipamentos e técnicos associados.
 
