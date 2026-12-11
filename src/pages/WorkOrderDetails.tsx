@@ -305,7 +305,9 @@ export default function WorkOrderDetails() {
     if (error) {
       toast({
         title: "Erro",
-        description: "Erro ao carregar detalhes da ordem de trabalho",
+        description: !isManager && error.code === "PGRST116"
+          ? "Esta OT já foi concluída e já não está disponível"
+          : "Erro ao carregar detalhes da ordem de trabalho",
         variant: "destructive",
       });
       navigate("/work-orders");
@@ -1071,6 +1073,11 @@ export default function WorkOrderDetails() {
           workOrderReference={workOrder.reference || ""}
           onComplete={() => {
             setCompleteOpen(false);
+            if (!isManager) {
+              toast({ title: "OT concluída com sucesso" });
+              navigate("/work-orders");
+              return;
+            }
             fetchWorkOrderDetails();
             fetchEmployeeHours();
           }}
