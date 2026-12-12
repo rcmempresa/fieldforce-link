@@ -1525,6 +1525,15 @@ export type Database = {
         Returns: undefined
       }
       wo_is_open: { Args: { _wo: string }; Returns: boolean }
+      work_order_people_names: {
+        Args: { _wo_ids: string[] }
+        Returns: {
+          assigned: boolean
+          name: string
+          user_id: string
+          work_order_id: string
+        }[]
+      }
     }
     Enums: {
       app_role: "manager" | "employee" | "client"
