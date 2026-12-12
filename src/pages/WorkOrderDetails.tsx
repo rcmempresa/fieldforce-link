@@ -92,7 +92,7 @@ interface EmployeeHours {
   hours: number;
   laborHours: number;
   afterHours: number;
-  status: "active" | "paused" | "new";
+  status: "active" | "paused" | "new" | "completed";
 }
 
 interface Equipment {
@@ -196,6 +196,23 @@ export default function WorkOrderDetails() {
     loadBusy();
   }, [workOrder?.scheduled_date, workOrder?.id, employees, isManager, assignments.length]);
 
+  // Quando a OT está fechada, todos os técnicos passam a "Terminado"
+  useEffect(() => {
+    if (!workOrder) return;
+    if (!["completed", "invoiced", "cancelled"].includes(workOrder.status)) return;
+    setEmployeeHours(prev => prev.map(emp => ({ ...emp, status: "completed" as const })));
+  }, [workOrder?.status]);
+
+  // Corrigir nomes "N/A" após a lista de funcionários carregar (evita problema de RLS em profiles)
+  useEffect(() => {
+    if (employees.length === 0) return;
+    setEmployeeHours(prev => prev.map(emp => {
+      if (emp.name !== "N/A") return emp;
+      const found = employees.find(e => e.id === emp.user_id);
+      return found ? { ...emp, name: found.name } : emp;
+    }));
+  }, [employees]);
+
   const fetchEmployeeHours = async () => {
     // Get all time entries for this work order
     const { data: timeEntries, error } = await supabase
@@ -222,13 +239,14 @@ export default function WorkOrderDetails() {
       .from("work_order_assignments")
       .select(`
         user_id,
+        tecnico_status,
         profiles!work_order_assignments_user_id_fkey (name)
       `)
       .eq("work_order_id", id);
 
     if (timeEntries || assignments) {
       // Group hours by employee and determine status
-      const employeeMap = new Map<string, { name: string; hours: number; labor: number; after: number; hasActiveSession: boolean; hasWorked: boolean }>();
+      const employeeMap = new Map<string, { name: string; hours: number; labor: number; after: number; hasActiveSession: boolean; hasWorked: boolean; tecnicoStatus: string }>();
 
       // Initialize with all assigned employees
       assignments?.forEach((assignment: any) => {
@@ -240,6 +258,7 @@ export default function WorkOrderDetails() {
             after: 0,
             hasActiveSession: false,
             hasWorked: false,
+            tecnicoStatus: assignment.tecnico_status || "novo",
           });
         }
       });
@@ -258,6 +277,7 @@ export default function WorkOrderDetails() {
             after: 0,
             hasActiveSession: false,
             hasWorked: false,
+            tecnicoStatus: "novo",
           });
         }
 
@@ -278,7 +298,13 @@ export default function WorkOrderDetails() {
           hours: data.hours,
           laborHours: data.labor,
           afterHours: data.after,
-          status: data.hasActiveSession ? "active" : data.hasWorked ? "paused" : "new",
+          status: data.tecnicoStatus === "concluido"
+            ? "completed"
+            : data.hasActiveSession
+            ? "active"
+            : data.hasWorked
+            ? "paused"
+            : "new",
         })
       );
 
@@ -803,15 +829,20 @@ export default function WorkOrderDetails() {
                               {emp.status === "new" && (
                                 <Circle className="h-3 w-3 text-muted-foreground" />
                               )}
+                              {emp.status === "completed" && (
+                                <CheckCircle className="h-3 w-3 text-success" />
+                              )}
                               <span className="text-muted-foreground">{emp.name}</span>
                               <span className={`text-xs px-1.5 py-0.5 rounded ${
-                                emp.status === "active" 
-                                  ? "bg-primary/10 text-primary" 
+                                emp.status === "active"
+                                  ? "bg-primary/10 text-primary"
                                   : emp.status === "paused"
                                   ? "bg-warning/10 text-warning"
+                                  : emp.status === "completed"
+                                  ? "bg-success/10 text-success"
                                   : "bg-muted text-muted-foreground"
                               }`}>
-                                {emp.status === "active" ? "Ativo" : emp.status === "paused" ? "Pausado" : "Novo"}
+                                {emp.status === "active" ? "Ativo" : emp.status === "paused" ? "Pausado" : emp.status === "completed" ? "Terminado" : "Novo"}
                               </span>
                             </div>
                             <div className="text-right">
@@ -935,7 +966,7 @@ export default function WorkOrderDetails() {
                       className="flex items-center justify-between rounded-lg border p-3"
                     >
                       <div>
-                        <p className="font-medium text-sm">{assignment.profiles?.name || 'N/A'}</p>
+                        <p className="font-medium text-sm">{assignment.profiles?.name || employees.find(e => e.id === assignment.user_id)?.name || 'N/A'}</p>
                         <p className="text-xs text-muted-foreground">
                           Atribuído em: {formatDateTime(assignment.assigned_at)}
                         </p>

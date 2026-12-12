@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
 import { format, isSameDay, startOfMonth, endOfMonth, isSameMonth, startOfWeek, endOfWeek, startOfYear, endOfYear } from "date-fns";
 import { pt } from "date-fns/locale";
-import { formatHours } from "@/lib/formatHours";
+import { formatHours, formatHoursDetailed } from "@/lib/formatHours";
 import { entryRegime, regimeLabel } from "@/lib/workRegime";
 import { ClientExtraEmails } from "@/components/clients/ClientExtraEmails";
 
@@ -39,6 +39,7 @@ interface WorkOrderWithDetails extends WorkOrder {
     } | null;
   }[];
   time_entries: {
+    user_id: string;
     duration_hours: number | null;
     start_time: string;
     work_regime?: string | null;
@@ -130,7 +131,7 @@ export default function ClientDashboard() {
           user_id,
           profiles!work_order_assignments_user_id_fkey(name)
         ),
-        time_entries(duration_hours, start_time, work_regime)
+        time_entries(user_id, duration_hours, start_time, work_regime)
       `)
       .eq("client_id", user.id)
       .order("scheduled_date", { ascending: true });
@@ -205,6 +206,8 @@ export default function ClientDashboard() {
         return "bg-accent/10 text-accent";
       case "invoiced":
         return "bg-blue-500/10 text-blue-500";
+      case "paused":
+        return "bg-yellow-500/10 text-yellow-500";
       case "cancelled":
         return "bg-destructive/10 text-destructive";
       default:
@@ -226,6 +229,8 @@ export default function ClientDashboard() {
         return "A faturar";
       case "invoiced":
         return "Faturada";
+      case "paused":
+        return "Pausada";
       case "cancelled":
         return "Cancelada";
       default:
@@ -302,6 +307,34 @@ export default function ClientDashboard() {
   const workOrdersWithoutDate = useMemo(() => {
     return allWorkOrders.filter(wo => !wo.scheduled_date);
   }, [allWorkOrders]);
+
+  // Horas por técnico no mês do calendário
+  const techHoursForMonth = useMemo(() => {
+    const monthStart = startOfMonth(calendarMonth);
+    const monthEnd = endOfMonth(calendarMonth);
+
+    const nameMap: Record<string, string | null> = {};
+    allWorkOrders.forEach(wo => {
+      wo.assignments.forEach(a => {
+        if (!nameMap[a.user_id]) nameMap[a.user_id] = a.profiles?.name || null;
+      });
+    });
+
+    const techMap: Record<string, { name: string | null; hours: number }> = {};
+    allWorkOrders.forEach(wo => {
+      (wo.time_entries || []).forEach(te => {
+        if (!te.start_time || !te.user_id) return;
+        const d = new Date(te.start_time);
+        if (d < monthStart || d > monthEnd) return;
+        if (!techMap[te.user_id]) techMap[te.user_id] = { name: nameMap[te.user_id] || null, hours: 0 };
+        techMap[te.user_id].hours += Number(te.duration_hours) || 0;
+      });
+    });
+
+    return Object.entries(techMap)
+      .filter(([, v]) => v.hours > 0)
+      .sort((a, b) => b[1].hours - a[1].hours);
+  }, [allWorkOrders, calendarMonth]);
 
   // Build hours grouped by the real work date (time_entries.start_time), not by scheduled date.
   const timeEntryHoursByStartDate = useMemo(() => {
@@ -562,9 +595,22 @@ export default function ClientDashboard() {
                   <div className="flex items-center justify-center gap-2 mt-2">
                     <Clock className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm text-muted-foreground">
-                      Total de horas: <span className="font-bold text-foreground">{formatHours(totalHoursForMonth)}</span>
+                      Total de horas: <span className="font-bold text-foreground">{formatHoursDetailed(totalHoursForMonth)}</span>
                     </span>
                   </div>
+                  {techHoursForMonth.length > 0 && (
+                    <div className="mt-2 space-y-1 text-left">
+                      {techHoursForMonth.map(([uid, { name, hours }]) => (
+                        <div key={uid} className="flex justify-between text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <User className="h-3 w-3" />
+                            {name || "Técnico"}
+                          </span>
+                          <span className="font-medium text-foreground">{formatHoursDetailed(hours)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <p className="text-sm text-muted-foreground mt-1">
                     {workOrdersForMonth.length} ordem(ns) de trabalho
                   </p>
@@ -590,12 +636,21 @@ export default function ClientDashboard() {
                     </p>
                   ) : (
                     (selectedDate ? workOrdersForSelectedDate : workOrdersForMonth).map((wo) => {
-                      const assignedEmployees = wo.assignments?.map(a => a.profiles?.name).filter(Boolean) || [];
                       const woTotalHours = wo.total_hours || 0;
-                      
+                      const nameMap: Record<string, string | null> = {};
+                      wo.assignments.forEach(a => { nameMap[a.user_id] = a.profiles?.name || null; });
+                      const techHoursMap: Record<string, { name: string | null; hours: number }> = {};
+                      (wo.time_entries || []).forEach(te => {
+                        if (!te.user_id) return;
+                        if (!techHoursMap[te.user_id]) techHoursMap[te.user_id] = { name: nameMap[te.user_id] || null, hours: 0 };
+                        techHoursMap[te.user_id].hours += Number(te.duration_hours) || 0;
+                      });
+                      const techList = Object.entries(techHoursMap).filter(([, v]) => v.hours > 0);
+                      const assignedNames = wo.assignments.map(a => a.profiles?.name).filter(Boolean);
+
                       return (
-                        <div 
-                          key={wo.id} 
+                        <div
+                          key={wo.id}
                           className="rounded-lg border p-3 hover:bg-muted/50 cursor-pointer transition-colors"
                           onClick={() => navigate(`/work-orders/${wo.id}`)}
                         >
@@ -608,17 +663,17 @@ export default function ClientDashboard() {
                               {getStatusLabel(wo.status)}
                             </span>
                           </div>
-                          
+
                           <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                            {assignedEmployees.length > 0 && (
+                            {assignedNames.length > 0 && (
                               <div className="flex items-center gap-1">
                                 <User className="h-3 w-3" />
-                                <span>{assignedEmployees.join(", ")}</span>
+                                <span>{assignedNames.join(", ")}</span>
                               </div>
                             )}
                             <div className="flex items-center gap-1">
                               <Clock className="h-3 w-3" />
-                              <span>{woTotalHours.toFixed(1)}h</span>
+                              <span>{formatHoursDetailed(woTotalHours)}</span>
                             </div>
                             {wo.scheduled_date && (
                               <span>
@@ -626,6 +681,16 @@ export default function ClientDashboard() {
                               </span>
                             )}
                           </div>
+                          {techList.length > 0 && (
+                            <div className="mt-1.5 space-y-0.5 border-t border-muted/50 pt-1.5">
+                              {techList.map(([uid, { name, hours }]) => (
+                                <div key={uid} className="flex justify-between text-[11px] text-muted-foreground">
+                                  <span>{name || "Técnico"}</span>
+                                  <span>{formatHoursDetailed(hours)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       );
                     })
@@ -652,17 +717,26 @@ export default function ClientDashboard() {
                   <ClipboardList className="h-4 w-4" />
                   Ordens Sem Data Agendada
                   <span className="text-sm font-normal text-muted-foreground">
-                    ({totalHoursWithoutDate.toFixed(1)}h total)
+                    ({formatHoursDetailed(totalHoursWithoutDate)} total)
                   </span>
                 </h4>
                 <div className="max-h-[250px] overflow-y-auto space-y-3 pr-2">
                   {workOrdersWithoutDate.map((wo) => {
-                    const assignedEmployees = wo.assignments?.map(a => a.profiles?.name).filter(Boolean) || [];
                     const woTotalHours = wo.total_hours || 0;
-                    
+                    const nameMap: Record<string, string | null> = {};
+                    wo.assignments.forEach(a => { nameMap[a.user_id] = a.profiles?.name || null; });
+                    const techHoursMap: Record<string, { name: string | null; hours: number }> = {};
+                    (wo.time_entries || []).forEach(te => {
+                      if (!te.user_id) return;
+                      if (!techHoursMap[te.user_id]) techHoursMap[te.user_id] = { name: nameMap[te.user_id] || null, hours: 0 };
+                      techHoursMap[te.user_id].hours += Number(te.duration_hours) || 0;
+                    });
+                    const techList = Object.entries(techHoursMap).filter(([, v]) => v.hours > 0);
+                    const assignedNames = wo.assignments.map(a => a.profiles?.name).filter(Boolean);
+
                     return (
-                      <div 
-                        key={wo.id} 
+                      <div
+                        key={wo.id}
                         className="rounded-lg border p-3 hover:bg-muted/50 cursor-pointer transition-colors"
                         onClick={() => navigate(`/work-orders/${wo.id}`)}
                       >
@@ -675,20 +749,30 @@ export default function ClientDashboard() {
                             {getStatusLabel(wo.status)}
                           </span>
                         </div>
-                        
+
                         <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                          {assignedEmployees.length > 0 && (
+                          {assignedNames.length > 0 && (
                             <div className="flex items-center gap-1">
                               <User className="h-3 w-3" />
-                              <span>{assignedEmployees.join(", ")}</span>
+                              <span>{assignedNames.join(", ")}</span>
                             </div>
                           )}
                           <div className="flex items-center gap-1">
                             <Clock className="h-3 w-3" />
-                            <span>{woTotalHours.toFixed(1)}h</span>
+                            <span>{formatHoursDetailed(woTotalHours)}</span>
                           </div>
                           <span className="text-orange-500">Sem data agendada</span>
                         </div>
+                        {techList.length > 0 && (
+                          <div className="mt-1.5 space-y-0.5 border-t border-muted/50 pt-1.5">
+                            {techList.map(([uid, { name, hours }]) => (
+                              <div key={uid} className="flex justify-between text-[11px] text-muted-foreground">
+                                <span>{name || "Técnico"}</span>
+                                <span>{formatHoursDetailed(hours)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
