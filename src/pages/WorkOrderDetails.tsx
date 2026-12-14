@@ -163,6 +163,11 @@ export default function WorkOrderDetails() {
   // Individual hours per employee
   const [employeeHours, setEmployeeHours] = useState<EmployeeHours[]>([]);
   const [manageHoursOpen, setManageHoursOpen] = useState(false);
+  // OT fechada: todos os técnicos aparecem «Terminado» (evita «Pausado» se as horas carregarem depois)
+  const isWoClosed = !!workOrder && ["completed", "invoiced", "cancelled", "awaiting_purchase_order"].includes(workOrder.status);
+  const displayedEmployeeHours = isWoClosed
+    ? employeeHours.map((e) => ({ ...e, status: "completed" as const }))
+    : employeeHours;
   const [completeOpen, setCompleteOpen] = useState(false);
   const canComplete =
     (isManager || roles.includes("employee")) &&
@@ -244,7 +249,13 @@ export default function WorkOrderDetails() {
       `)
       .eq("work_order_id", id);
 
-    if (timeEntries || assignments) {
+    // Nomes (e técnicos atribuídos) via RPC só-nome: clientes não podem ler
+    // work_order_assignments nem profiles de técnicos diretamente.
+    const { data: people } = await supabase.rpc("work_order_people_names", { _wo_ids: [id] });
+    const peopleNames = new Map<string, string>();
+    (people || []).forEach((p: any) => { if (p.name) peopleNames.set(p.user_id, p.name); });
+
+    if (timeEntries || assignments || people) {
       // Group hours by employee and determine status
       const employeeMap = new Map<string, { name: string; hours: number; labor: number; after: number; hasActiveSession: boolean; hasWorked: boolean; tecnicoStatus: string }>();
 
@@ -261,6 +272,20 @@ export default function WorkOrderDetails() {
             tecnicoStatus: assignment.tecnico_status || "novo",
           });
         }
+      });
+
+      // Técnicos atribuídos que não vêm na consulta direta (ex.: cliente)
+      (people || []).forEach((p: any) => {
+        if (!p.assigned || employeeMap.has(p.user_id)) return;
+        employeeMap.set(p.user_id, {
+          name: p.name || "Técnico",
+          hours: 0,
+          labor: 0,
+          after: 0,
+          hasActiveSession: false,
+          hasWorked: false,
+          tecnicoStatus: "novo",
+        });
       });
 
       // Process time entries
@@ -294,7 +319,7 @@ export default function WorkOrderDetails() {
       const employeeHoursList: EmployeeHours[] = Array.from(employeeMap.entries()).map(
         ([user_id, data]) => ({
           user_id,
-          name: data.name,
+          name: data.name !== "N/A" ? data.name : peopleNames.get(user_id) || "Técnico",
           hours: data.hours,
           laborHours: data.labor,
           afterHours: data.after,
@@ -814,7 +839,7 @@ export default function WorkOrderDetails() {
                         <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                           Horas por Funcionário
                         </p>
-                        {employeeHours.map((emp) => (
+                        {displayedEmployeeHours.map((emp) => (
                           <div
                             key={emp.user_id}
                             className="flex items-center justify-between text-sm"
