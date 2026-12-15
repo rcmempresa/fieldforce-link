@@ -20,6 +20,7 @@ import { format, isSameDay, startOfMonth, endOfMonth, isSameMonth, startOfWeek, 
 import { pt } from "date-fns/locale";
 import { formatHours, formatHoursDetailed } from "@/lib/formatHours";
 import { entryRegime, regimeLabel } from "@/lib/workRegime";
+import { computeClientHoursStats } from "@/lib/clientHours";
 import { ClientExtraEmails } from "@/components/clients/ClientExtraEmails";
 
 interface WorkOrder {
@@ -38,6 +39,8 @@ interface WorkOrderWithDetails extends WorkOrder {
       name: string;
     } | null;
   }[];
+  /** Todos os técnicos da OT (atribuídos ou com horas), só com o nome */
+  people: { user_id: string; profiles: { name: string } | null }[];
   time_entries: {
     user_id: string;
     duration_hours: number | null;
@@ -123,22 +126,52 @@ export default function ClientDashboard() {
     
     if (!user) return;
 
-    const { data } = await supabase
-      .from("work_orders")
-      .select(`
-        id, reference, title, status, scheduled_date, total_hours,
-        assignments:work_order_assignments(
-          user_id,
-          profiles!work_order_assignments_user_id_fkey(name)
-        ),
-        time_entries(user_id, duration_hours, start_time, work_regime)
-      `)
-      .eq("client_id", user.id)
-      .order("scheduled_date", { ascending: true });
-
-    if (data) {
-      setAllWorkOrders(data as unknown as WorkOrderWithDetails[]);
+    // Paginado: a API corta a 1000 linhas por pedido
+    const rows: any[] = [];
+    for (let from = 0; ; from += 500) {
+      const { data, error } = await supabase
+        .from("work_orders")
+        .select("id, reference, title, status, scheduled_date, total_hours")
+        .eq("client_id", user.id)
+        .order("scheduled_date", { ascending: true })
+        .order("id")
+        .range(from, from + 499);
+      if (error) { console.error("Erro ao carregar OTs:", error); break; }
+      rows.push(...(data || []));
+      if (!data || data.length < 500) break;
     }
+    const ids = rows.map((w) => w.id);
+
+    // Sessões e nomes dos técnicos em pedidos próprios: o cliente não pode ler
+    // as atribuições nem os perfis dos técnicos, só os nomes via RPC.
+    const entriesByWo: Record<string, any[]> = {};
+    const peopleByWo: Record<string, any[]> = {};
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100);
+      for (let from = 0; ; from += 1000) {
+        const { data: page, error } = await supabase
+          .from("time_entries")
+          .select("id, work_order_id, user_id, duration_hours, start_time, work_regime")
+          .in("work_order_id", chunk)
+          .order("id")
+          .range(from, from + 999);
+        if (error) { console.error("Erro ao carregar horas:", error); break; }
+        (page || []).forEach((te) => { (entriesByWo[te.work_order_id] ||= []).push(te); });
+        if (!page || page.length < 1000) break;
+      }
+      const { data: people, error: pErr } = await supabase.rpc("work_order_people_names", { _wo_ids: chunk });
+      if (pErr) console.error("Erro ao carregar técnicos:", pErr);
+      (people || []).forEach((p: any) => {
+        (peopleByWo[p.work_order_id] ||= []).push({ user_id: p.user_id, assigned: p.assigned, profiles: { name: p.name } });
+      });
+    }
+
+    setAllWorkOrders(rows.map((w) => ({
+      ...w,
+      people: peopleByWo[w.id] || [],
+      assignments: (peopleByWo[w.id] || []).filter((p) => p.assigned),
+      time_entries: entriesByWo[w.id] || [],
+    })) as WorkOrderWithDetails[]);
   };
 
   const fetchStats = async () => {
@@ -315,7 +348,7 @@ export default function ClientDashboard() {
 
     const nameMap: Record<string, string | null> = {};
     allWorkOrders.forEach(wo => {
-      wo.assignments.forEach(a => {
+      wo.people.forEach(a => {
         if (!nameMap[a.user_id]) nameMap[a.user_id] = a.profiles?.name || null;
       });
     });
@@ -404,6 +437,15 @@ export default function ClientDashboard() {
       .reduce((sum, entry) => sum + entry.hours, 0);
   }, [timeEntryHoursByStartDate]);
 
+  // Mesmo cálculo que o gerente vê na ficha do cliente
+  const hoursStats = useMemo(
+    () => computeClientHoursStats(
+      allWorkOrders,
+      allWorkOrders.flatMap(wo => (wo.time_entries || []).map(te => ({ ...te, work_order_id: wo.id }))),
+    ),
+    [allWorkOrders],
+  );
+
   // Get work orders for the selected date
   const workOrdersForSelectedDate = useMemo(() => {
     if (!selectedDate) return [];
@@ -470,7 +512,7 @@ export default function ClientDashboard() {
               <Clock className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatHours(totalHoursThisWeek)}</div>
+              <div className="text-2xl font-bold">{formatHoursDetailed(totalHoursThisWeek)}</div>
               <p className="text-xs text-muted-foreground">Esta semana</p>
             </CardContent>
           </Card>
@@ -481,7 +523,7 @@ export default function ClientDashboard() {
               <CalendarDays className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatHours(totalHoursThisMonth)}</div>
+              <div className="text-2xl font-bold">{formatHoursDetailed(totalHoursThisMonth)}</div>
               <p className="text-xs text-muted-foreground">{format(new Date(), "MMMM", { locale: pt })}</p>
             </CardContent>
           </Card>
@@ -492,7 +534,7 @@ export default function ClientDashboard() {
               <CalendarDays className="h-4 w-4 text-accent" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatHours(totalHoursThisYear)}</div>
+              <div className="text-2xl font-bold">{formatHoursDetailed(totalHoursThisYear)}</div>
               <p className="text-xs text-muted-foreground">{new Date().getFullYear()}</p>
             </CardContent>
           </Card>
@@ -506,7 +548,7 @@ export default function ClientDashboard() {
               <Clock className="h-4 w-4 text-emerald-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-emerald-500">{formatHours(regimeHoursForMonth.labor)}</div>
+              <div className="text-2xl font-bold text-emerald-500">{formatHoursDetailed(regimeHoursForMonth.labor)}</div>
               <p className="text-xs text-muted-foreground">{format(calendarMonth, "MMMM", { locale: pt })}</p>
             </CardContent>
           </Card>
@@ -517,11 +559,43 @@ export default function ClientDashboard() {
               <Clock className="h-4 w-4 text-amber-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-amber-500">{formatHours(regimeHoursForMonth.after)}</div>
+              <div className="text-2xl font-bold text-amber-500">{formatHoursDetailed(regimeHoursForMonth.after)}</div>
               <p className="text-xs text-muted-foreground">{format(calendarMonth, "MMMM", { locale: pt })}</p>
             </CardContent>
           </Card>
         </div>
+
+        {/* Horas por mês (últimos 12 meses), iguais às da ficha do cliente no gerente */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CalendarDays className="h-5 w-5" />
+              Horas por mês
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {hoursStats.monthlyHistory.every(m => m.hours === 0) ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">Nenhuma hora registada nos últimos 12 meses</p>
+            ) : (
+              <div className="space-y-2">
+                {hoursStats.monthlyHistory.filter(m => m.hours > 0).map(m => (
+                  <div key={m.label} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+                    <p className="text-sm font-medium capitalize">{m.label}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded bg-success/10 px-1.5 py-0.5 text-xs text-success">Lab: {formatHoursDetailed(m.labor)}</span>
+                      <span className="rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning">Pós: {formatHoursDetailed(m.after)}</span>
+                      <span className="text-base font-bold text-primary">{formatHoursDetailed(m.hours)}</span>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between rounded-lg bg-muted/50 p-3 text-sm">
+                  <span className="text-muted-foreground">Total (últimos 12 meses)</span>
+                  <span className="font-bold">{formatHoursDetailed(hoursStats.monthlyHistory.reduce((t, m) => t + m.hours, 0))}</span>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Contracted Hours Card */}
         {contractedHours !== null && (
@@ -535,12 +609,12 @@ export default function ClientDashboard() {
             <CardContent className="space-y-3">
               <div className="flex items-end justify-between">
                 <div>
-                    <div className="text-3xl font-bold text-primary">{formatHours(totalHoursThisYear)}</div>
+                    <div className="text-3xl font-bold text-primary">{formatHoursDetailed(totalHoursThisYear)}</div>
                   <p className="text-sm text-muted-foreground">utilizadas de {contractedHours}h contratadas</p>
                 </div>
                 <div className="text-right">
                   <div className="text-2xl font-bold text-muted-foreground">
-                      {formatHours(Math.max(0, contractedHours - totalHoursThisYear))}
+                      {formatHoursDetailed(Math.max(0, contractedHours - totalHoursThisYear))}
                   </div>
                   <p className="text-sm text-muted-foreground">restantes</p>
                 </div>
@@ -638,7 +712,7 @@ export default function ClientDashboard() {
                     (selectedDate ? workOrdersForSelectedDate : workOrdersForMonth).map((wo) => {
                       const woTotalHours = wo.total_hours || 0;
                       const nameMap: Record<string, string | null> = {};
-                      wo.assignments.forEach(a => { nameMap[a.user_id] = a.profiles?.name || null; });
+                      wo.people.forEach(a => { nameMap[a.user_id] = a.profiles?.name || null; });
                       const techHoursMap: Record<string, { name: string | null; hours: number }> = {};
                       (wo.time_entries || []).forEach(te => {
                         if (!te.user_id) return;
@@ -724,7 +798,7 @@ export default function ClientDashboard() {
                   {workOrdersWithoutDate.map((wo) => {
                     const woTotalHours = wo.total_hours || 0;
                     const nameMap: Record<string, string | null> = {};
-                    wo.assignments.forEach(a => { nameMap[a.user_id] = a.profiles?.name || null; });
+                    wo.people.forEach(a => { nameMap[a.user_id] = a.profiles?.name || null; });
                     const techHoursMap: Record<string, { name: string | null; hours: number }> = {};
                     (wo.time_entries || []).forEach(te => {
                       if (!te.user_id) return;
@@ -938,7 +1012,7 @@ export default function ClientDashboard() {
                       {(order.total_hours != null && order.total_hours > 0) && (
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                           <Clock className="h-3 w-3" />
-                          {order.total_hours.toFixed(1)}h
+                          {formatHoursDetailed(order.total_hours)}
                         </span>
                       )}
                       <Button 

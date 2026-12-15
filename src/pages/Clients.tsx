@@ -29,7 +29,8 @@ import { Calendar } from "@/components/ui/calendar";
 import { format, isSameDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfDay, endOfDay, subMonths, addMonths, isSameMonth } from "date-fns";
 import { pt } from "date-fns/locale";
 import { useNavigate } from "react-router-dom";
-import { formatHours } from "@/lib/formatHours";
+import { formatHours, formatHoursDetailed } from "@/lib/formatHours";
+import { computeClientHoursStats } from "@/lib/clientHours";
 import { entryRegime } from "@/lib/workRegime";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -380,119 +381,24 @@ export default function Clients() {
 
       const workOrderIds = workOrders.map(wo => wo.id);
 
-      // Get all time entries for those work orders
-      const { data: timeEntries, error: teError } = await supabase
-        .from('time_entries')
-        .select('id, duration_hours, work_order_id, start_time, work_regime')
-        .in('work_order_id', workOrderIds);
-
-      if (teError) throw teError;
-
-      const now = new Date();
-      const todayStart = startOfDay(now);
-      const todayEnd = endOfDay(now);
-      const weekStart = startOfWeek(now, { locale: pt });
-      const weekEnd = endOfWeek(now, { locale: pt });
-      const monthStart = startOfMonth(now);
-      const monthEnd = endOfMonth(now);
-
-      let todayHours = 0;
-      let weekHours = 0;
-      let monthHours = 0;
-      const workOrderHours: { [key: string]: { hours: number; reference: string; title: string } } = {};
-      
-      // Track hours by month (last 12 months)
-      const monthlyHoursMap: { [key: string]: { hours: number; labor: number; after: number } } = {};
-      for (let i = 0; i < 12; i++) {
-        const monthDate = subMonths(now, i);
-        const key = format(monthDate, 'yyyy-MM');
-        monthlyHoursMap[key] = { hours: 0, labor: 0, after: 0 };
+      // Todas as sessões dessas OTs, paginadas (a API corta a 1000 linhas por pedido)
+      const timeEntries: any[] = [];
+      for (let i = 0; i < workOrderIds.length; i += 100) {
+        const chunk = workOrderIds.slice(i, i + 100);
+        for (let from = 0; ; from += 1000) {
+          const { data: page, error: teError } = await supabase
+            .from('time_entries')
+            .select('id, duration_hours, work_order_id, start_time, work_regime')
+            .in('work_order_id', chunk)
+            .order('id')
+            .range(from, from + 999);
+          if (teError) throw teError;
+          timeEntries.push(...(page || []));
+          if (!page || page.length < 1000) break;
+        }
       }
 
-      const woById: { [key: string]: any } = {};
-      // Initialize workOrderHours with all work orders
-      workOrders.forEach(wo => {
-        woById[wo.id] = wo;
-        workOrderHours[wo.id] = {
-          hours: 0,
-          reference: wo.reference || 'N/A',
-          title: wo.title || 'N/A',
-        };
-      });
-
-      let totalLabor = 0;
-      let totalAfter = 0;
-
-      // Aggregate time entry hours per work order
-      timeEntries?.forEach((entry: any) => {
-        const hours = Number(entry.duration_hours) || 0;
-        const woId = entry.work_order_id;
-        if (workOrderHours[woId]) {
-          workOrderHours[woId].hours += hours;
-        }
-      });
-
-      // Use the REAL execution date of each time entry (start_time)
-      // for date-based stats. This matches the employee dashboard logic
-      // and includes work on OTs without a scheduled_date.
-      timeEntries?.forEach((entry: any) => {
-        const hours = Number(entry.duration_hours) || 0;
-        if (hours === 0 || !entry.start_time) return;
-
-        const workDate = new Date(entry.start_time);
-        const regime = entryRegime(entry);
-        if (regime === 'labor') totalLabor += hours; else totalAfter += hours;
-
-        if (workDate >= todayStart && workDate <= todayEnd) {
-          todayHours += hours;
-        }
-        if (workDate >= weekStart && workDate <= weekEnd) {
-          weekHours += hours;
-        }
-        if (workDate >= monthStart && workDate <= monthEnd) {
-          monthHours += hours;
-        }
-
-        const monthKey = format(workDate, 'yyyy-MM');
-        if (monthlyHoursMap[monthKey] !== undefined) {
-          monthlyHoursMap[monthKey].hours += hours;
-          if (regime === 'labor') monthlyHoursMap[monthKey].labor += hours;
-          else monthlyHoursMap[monthKey].after += hours;
-        }
-      });
-
-      // Convert monthly hours map to array
-      const monthlyHistory: MonthlyHours[] = Object.entries(monthlyHoursMap)
-        .map(([key, v]) => {
-          const [year, month] = key.split('-');
-          const monthDate = new Date(parseInt(year), parseInt(month) - 1, 1);
-          return {
-            month: monthDate,
-            hours: v.hours,
-            labor: v.labor,
-            after: v.after,
-            label: format(monthDate, "MMMM 'de' yyyy", { locale: pt }),
-          };
-        })
-        .sort((a, b) => b.month.getTime() - a.month.getTime());
-
-      // Filter out work orders with 0 hours
-      const filteredWorkOrderHours: { [key: string]: { hours: number; reference: string; title: string } } = {};
-      Object.entries(workOrderHours).forEach(([id, data]) => {
-        if (data.hours > 0) {
-          filteredWorkOrderHours[id] = data;
-        }
-      });
-
-      setHoursStats({
-        today: todayHours,
-        thisWeek: weekHours,
-        thisMonth: monthHours,
-        monthlyHistory,
-        byWorkOrder: filteredWorkOrderHours,
-        totalLabor,
-        totalAfter,
-      });
+      setHoursStats(computeClientHoursStats(workOrders, timeEntries));
 
     } catch (error) {
       console.error('Error fetching client hours:', error);
@@ -977,9 +883,7 @@ export default function Clients() {
                           {format(calendarMonth, "MMMM 'de' yyyy", { locale: pt })}
                         </p>
                         <p className="text-3xl font-bold text-primary">
-                          {(hoursStats.monthlyHistory.find(m => 
-                            isSameMonth(m.month, calendarMonth)
-                          )?.hours || 0).toFixed(1)}h
+                          {formatHoursDetailed(hoursStats.monthlyHistory.find(m => isSameMonth(m.month, calendarMonth))?.hours || 0)}
                         </p>
                       </div>
 
@@ -988,19 +892,19 @@ export default function Clients() {
                         <div className="rounded-lg border p-4 bg-success/5">
                           <p className="text-sm text-muted-foreground mb-1">Horas laborais</p>
                           <p className="text-2xl font-bold text-success">
-                            {formatHours(hoursStats.monthlyHistory.find(m => isSameMonth(m.month, calendarMonth))?.labor || 0)}
+                            {formatHoursDetailed(hoursStats.monthlyHistory.find(m => isSameMonth(m.month, calendarMonth))?.labor || 0)}
                           </p>
                           <p className="text-xs text-muted-foreground mt-1">
-                            Total 12 meses: {formatHours(hoursStats.totalLabor ?? 0)}
+                            Total 12 meses: {formatHoursDetailed(hoursStats.totalLabor ?? 0)}
                           </p>
                         </div>
                         <div className="rounded-lg border p-4 bg-warning/5">
                           <p className="text-sm text-muted-foreground mb-1">Horas pós-laborais</p>
                           <p className="text-2xl font-bold text-warning">
-                            {formatHours(hoursStats.monthlyHistory.find(m => isSameMonth(m.month, calendarMonth))?.after || 0)}
+                            {formatHoursDetailed(hoursStats.monthlyHistory.find(m => isSameMonth(m.month, calendarMonth))?.after || 0)}
                           </p>
                           <p className="text-xs text-muted-foreground mt-1">
-                            Total 12 meses: {formatHours(hoursStats.totalAfter ?? 0)}
+                            Total 12 meses: {formatHoursDetailed(hoursStats.totalAfter ?? 0)}
                           </p>
                         </div>
                       </div>
@@ -1012,13 +916,13 @@ export default function Clients() {
                           <div className="rounded-lg border p-4 bg-accent/5">
                             <p className="text-sm text-muted-foreground mb-1">Hoje</p>
                             <p className="text-2xl font-bold text-accent">
-                              {hoursStats.today.toFixed(1)}h
+                              {formatHoursDetailed(hoursStats.today)}
                             </p>
                           </div>
                           <div className="rounded-lg border p-4 bg-green-500/5">
                             <p className="text-sm text-muted-foreground mb-1">Esta Semana</p>
                             <p className="text-2xl font-bold text-green-600">
-                              {hoursStats.thisWeek.toFixed(1)}h
+                              {formatHoursDetailed(hoursStats.thisWeek)}
                             </p>
                           </div>
                         </div>
@@ -1028,7 +932,7 @@ export default function Clients() {
                       <div className="rounded-lg border p-4 bg-muted/50">
                         <p className="text-sm text-muted-foreground mb-1">Total (últimos 12 meses)</p>
                         <p className="text-2xl font-bold">
-                          {hoursStats.monthlyHistory.reduce((sum, m) => sum + m.hours, 0).toFixed(1)}h
+                          {formatHoursDetailed(hoursStats.monthlyHistory.reduce((sum, m) => sum + m.hours, 0))}
                         </p>
                       </div>
                     </TabsContent>
@@ -1051,7 +955,7 @@ export default function Clients() {
                                 </div>
                                 <div className="text-right">
                                   <p className="text-lg font-bold text-primary">
-                                    {monthData.hours.toFixed(1)}h
+                                    {formatHoursDetailed(monthData.hours)}
                                   </p>
                                 </div>
                               </div>
@@ -1080,7 +984,7 @@ export default function Clients() {
                                 </div>
                                 <div className="text-right">
                                   <p className="text-lg font-bold text-primary">
-                                    {data.hours.toFixed(1)}h
+                                    {formatHoursDetailed(data.hours)}
                                   </p>
                                 </div>
                               </div>
