@@ -40,6 +40,7 @@ interface NotificationEmailRequest {
     clientName?: string;
     completedBy?: string;
     isManager?: boolean;
+    includeCompanyCopy?: boolean;
     isClient?: boolean;
     isEmployee?: boolean;
     changes?: string;

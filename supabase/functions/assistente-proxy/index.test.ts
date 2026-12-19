@@ -24,6 +24,8 @@ function createClient() {
   };
 }
 
+declare const Bun: any;
+
 const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8").replace(/^import .*;\n/gm, "");
 
 new Function(

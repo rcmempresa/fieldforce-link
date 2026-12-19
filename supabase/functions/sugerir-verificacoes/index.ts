@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { generateResponse, GatewayError } from "npm:@lovable.dev/ai-gateway";
+import { generateResponse, GatewayError } from "npm:@lovable.dev/ai-gateway@0.3.8";
+import type {} from "../_shared/ai-gateway/models.d.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",

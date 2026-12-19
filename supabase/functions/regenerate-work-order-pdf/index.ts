@@ -307,7 +307,7 @@ serve(async (req) => {
 
         results.push({ workOrderId, reference: wo.reference, success: true, fileName });
       } catch (err) {
-        results.push({ workOrderId, error: err.message });
+        results.push({ workOrderId, error: (err as Error).message });
       }
     }
 
@@ -315,7 +315,7 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
