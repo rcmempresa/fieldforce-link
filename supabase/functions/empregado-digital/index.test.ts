@@ -664,6 +664,7 @@ test("disponibilidade_equipa flags who is unavailable today", async () => {
 test("atribuir_tecnico_ot warns on unavailable day and assigns with force", async () => {
   fixtures.work_orders = [{ id: "wo1", reference: "WO-2026-0001", scheduled_date: "2026-12-03T09:00:00Z" }];
   fixtures.profiles = [{ id: TECH, name: "Nuno" }];
+  fixtures.user_roles = [{ user_id: TECH, role: "employee" }];
   fixtures.profile_unavailabilities = [{ user_id: TECH, reason: "ferias", start_date: "2026-12-01", end_date: "2026-12-05", status: "approved" }];
   const warn = await request("atribuir_tecnico_ot", { reference: "0001", tecnico_nome: "Nuno" });
   expect(warn.status).toBe(409);
@@ -718,6 +719,7 @@ test("criar_funcionario deletes the account when persistence fails", async () =>
 test("pending unavailability requests do not block assignment", async () => {
   fixtures.work_orders = [{ id: "wo1", reference: "WO-2026-0001", scheduled_date: "2026-12-03T09:00:00Z" }];
   fixtures.profiles = [{ id: TECH, name: "Nuno" }];
+  fixtures.user_roles = [{ user_id: TECH, role: "employee" }];
   fixtures.profile_unavailabilities = [{ user_id: TECH, reason: "ferias", start_date: "2026-12-01", end_date: "2026-12-05", status: "pending" }];
   const res = await request("atribuir_tecnico_ot", { reference: "0001", tecnico_nome: "Nuno" });
   expect(res.status).toBe(200);

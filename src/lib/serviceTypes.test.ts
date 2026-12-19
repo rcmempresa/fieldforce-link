@@ -2,9 +2,9 @@ import { describe, it, expect } from "vitest";
 import { SERVICE_TYPE_OPTIONS, countServiceTypes, legacyServiceType, serviceTypesText } from "./serviceTypes";
 
 describe("service types", () => {
-  it("offers Garantia plus the 9 new types and none of the old ones", () => {
+  it("offers Garantia plus the new types and none of the old ones", () => {
     const labels = SERVICE_TYPE_OPTIONS.map((o) => o.label);
-    expect(labels).toHaveLength(10);
+    expect(labels).toHaveLength(11);
     expect(labels).toContain("Garantia");
     expect(labels).not.toContain("Reparação");
     expect(labels).not.toContain("Manutenção");

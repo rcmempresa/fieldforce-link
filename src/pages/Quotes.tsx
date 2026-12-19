@@ -346,7 +346,7 @@ export default function Quotes() {
   };
 
   const setStatus = async (q: Quote, status: string) => {
-    const patch: Record<string, unknown> = { status };
+    const patch: { status: string; accepted_at?: string } = { status };
     if (status === "aceite") patch.accepted_at = new Date().toISOString();
     const { error } = await supabase.from("quotes").update(patch).eq("id", q.id);
     if (error) {
