@@ -813,14 +813,10 @@ case "horas_por_cliente": {
         if (otErr) throw otErr;
         if (!otRows?.length) return json({ error: "OT não encontrada" }, 404);
         const otId = (otRows[0] as any).id;
-        const s = tecnicoNome.replace(/[%,()]/g, " ");
-        const { data: profiles, error: profErr } = await db.from("profiles")
-          .select("id, name").ilike("name", `%${s}%`).limit(3);
-        if (profErr) throw profErr;
-        if (!profiles?.length) return json({ error: `Técnico '${tecnicoNome}' não encontrado` }, 404);
-        if (profiles.length > 1) return json({ error: "Nome ambíguo", matches: profiles.map((x: any) => x.name) }, 400);
-        const tecnicoId = (profiles[0] as any).id;
-        const tecnicoName = (profiles[0] as any).name;
+        const techResult = await findWriteProfile(db, tecnicoNome);
+        if (techResult.response) return techResult.response;
+        const tecnicoId = (techResult.data as any).id;
+        const tecnicoName = (techResult.data as any).name;
         const force = p.force === true || p.forcar === true; // `forcar` remains as a legacy alias.
         if (!force) {
           const { data: otDate } = await db.from("work_orders").select("scheduled_date").eq("id", otId).maybeSingle();
