@@ -4,7 +4,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { ClipboardList, Wrench, CheckCircle, Plus, Pencil, Trash2, Clock, User, CalendarDays, Target } from "lucide-react";
+import { ClipboardList, Wrench, CheckCircle, Plus, Pencil, Trash2, Clock, User, CalendarDays, Target, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CreateEquipmentDialog } from "@/components/equipments/CreateEquipmentDialog";
 import { EditEquipmentDialog } from "@/components/equipments/EditEquipmentDialog";
@@ -30,6 +30,7 @@ interface WorkOrder {
   status: string;
   scheduled_date: string | null;
   total_hours: number | null;
+  client_locations?: { name: string } | null;
 }
 
 interface WorkOrderWithDetails extends WorkOrder {
@@ -111,7 +112,7 @@ export default function ClientDashboard() {
 
     const { data } = await supabase
       .from("work_orders")
-      .select("id, reference, title, status, scheduled_date, total_hours")
+      .select("id, reference, title, status, scheduled_date, total_hours, client_locations(name)")
       .eq("client_id", user.id)
       .order("created_at", { ascending: false })
       .limit(5);
@@ -131,7 +132,7 @@ export default function ClientDashboard() {
     for (let from = 0; ; from += 500) {
       const { data, error } = await supabase
         .from("work_orders")
-        .select("id, reference, title, status, scheduled_date, total_hours")
+        .select("id, reference, title, status, scheduled_date, total_hours, client_locations(name)")
         .eq("client_id", user.id)
         .order("scheduled_date", { ascending: true })
         .order("id")
@@ -732,6 +733,11 @@ export default function ClientDashboard() {
                             <div className="flex-1 min-w-0">
                               <p className="font-medium text-sm truncate">{wo.reference}</p>
                               <p className="text-xs text-muted-foreground truncate">{wo.title}</p>
+                              {(wo as any).client_locations?.name && (
+                                <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                                  <MapPin className="h-3 w-3" />{(wo as any).client_locations.name}
+                                </p>
+                              )}
                             </div>
                             <span className={`rounded-full px-2 py-0.5 text-xs font-medium shrink-0 ${getStatusColor(wo.status)}`}>
                               {getStatusLabel(wo.status)}
@@ -1004,6 +1010,12 @@ export default function ClientDashboard() {
                     <div className="space-y-1">
                       <p className="font-medium">{order.reference}</p>
                       <p className="text-sm text-muted-foreground">{order.title}</p>
+                      {(order as any).client_locations?.name && (
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <MapPin className="h-3 w-3" />
+                          {(order as any).client_locations.name}
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                       <span className={`rounded-full px-3 py-1 text-xs font-medium text-center ${getStatusColor(order.status)}`}>

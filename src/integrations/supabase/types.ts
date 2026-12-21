@@ -57,6 +57,45 @@ export type Database = {
           },
         ]
       }
+      client_locations: {
+        Row: {
+          id: string
+          client_id: string
+          name: string
+          address: string | null
+          notes: string | null
+          active: boolean
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          client_id: string
+          name: string
+          address?: string | null
+          notes?: string | null
+          active?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          client_id?: string
+          name?: string
+          address?: string | null
+          notes?: string | null
+          active?: boolean
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_locations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_emails: {
         Row: {
           created_at: string

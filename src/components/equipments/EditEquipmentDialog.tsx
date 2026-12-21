@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { EquipmentFormFields, emptyEquipmentForm, equipmentPayload, type EquipmentFormData } from "./EquipmentFormFields";
+import { fetchClientLocations, type ClientLocation } from "@/lib/locations";
 
 interface EditEquipmentDialogProps {
   open: boolean;
@@ -23,12 +24,16 @@ interface EditEquipmentDialogProps {
 export function EditEquipmentDialog({ open, onOpenChange, equipment, onSuccess }: EditEquipmentDialogProps) {
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState<EquipmentFormData>(emptyEquipmentForm);
+  const [clientLocations, setClientLocations] = useState<ClientLocation[]>([]);
   const { toast } = useToast();
 
   useEffect(() => {
     if (!open || !equipment) return;
     supabase.from("equipments").select("*").eq("id", equipment.id).maybeSingle().then(({ data }) => {
       const e = (data || equipment) as any;
+      if (e.client_id) {
+        fetchClientLocations(e.client_id).then(setClientLocations);
+      }
       setFormData({
         equipment_type: e.equipment_type === "ac" ? "ac" : "general",
         category: e.category || "other",
@@ -40,6 +45,7 @@ export function EditEquipmentDialog({ open, onOpenChange, equipment, onSuccess }
         outdoor_model: e.outdoor_model || "",
         outdoor_serial_number: e.outdoor_serial_number || "",
         location: e.location || "",
+        location_id: e.location_id || "",
         notes: e.notes || "",
         voltage: e.voltage || "",
         power: e.power || "",
@@ -52,7 +58,7 @@ export function EditEquipmentDialog({ open, onOpenChange, equipment, onSuccess }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.from("equipments").update(equipmentPayload(formData)).eq("id", equipment.id);
+    const { error } = await supabase.from("equipments").update(equipmentPayload(formData) as any).eq("id", equipment.id);
     setLoading(false);
 
     if (error) {
@@ -71,7 +77,7 @@ export function EditEquipmentDialog({ open, onOpenChange, equipment, onSuccess }
           <DialogTitle>Editar Equipamento</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <EquipmentFormFields value={formData} onChange={setFormData} />
+          <EquipmentFormFields value={formData} onChange={setFormData} clientLocations={clientLocations} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
             <Button type="submit" disabled={loading}>{loading ? "A guardar..." : "Guardar"}</Button>

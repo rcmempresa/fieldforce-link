@@ -331,7 +331,8 @@ export function CompleteWorkOrderDialog({
         .select(`
           *,
           client:profiles!work_orders_client_id_fkey(name, id),
-          assignments:work_order_assignments(user:profiles!work_order_assignments_user_id_fkey(name))
+          assignments:work_order_assignments(user:profiles!work_order_assignments_user_id_fkey(name)),
+          client_locations(name)
         `)
         .eq("id", workOrderId)
         .single();
@@ -397,6 +398,7 @@ export function CompleteWorkOrderDialog({
           scheduled_date: workOrder.scheduled_date,
           client_name: (workOrder.client as any)?.name || "N/A",
           client_email: clientEmail,
+          location_name: (workOrder as any).client_locations?.name || null,
           assigned_employees: (workOrder.assignments as any[])?.map((a: any) => ({ name: a.user.name })) || [],
           total_hours: workOrder.total_hours,
           created_at: workOrder.created_at,

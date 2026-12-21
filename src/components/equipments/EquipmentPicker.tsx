@@ -14,6 +14,8 @@ export interface PickerEquipment {
   manufacture_year?: number | null;
   serial_number: string | null;
   location: string | null;
+  location_id?: string | null;
+  location_name?: string | null;
   equipment_type?: string | null;
   outdoor_model?: string | null;
   outdoor_serial_number?: string | null;
@@ -27,19 +29,25 @@ interface Props {
   onToggle: (id: string) => void;
   onPartChange: (id: string, part: UnitPart) => void;
   label?: string;
+  /** Se definido, mostra apenas equipamentos deste local OU sem local */
+  locationId?: string;
 }
 
 export const EQUIPMENT_SELECT =
-  "id, name, brand, model, manufacture_year, serial_number, location, equipment_type, outdoor_model, outdoor_serial_number, category";
+  "id, name, brand, model, manufacture_year, serial_number, location, location_id, equipment_type, outdoor_model, outdoor_serial_number, category, client_locations(name)";
 
-export function EquipmentPicker({ equipments, selected, parts, onToggle, onPartChange, label = "Equipamento *" }: Props) {
+export function EquipmentPicker({ equipments, selected, parts, onToggle, onPartChange, label = "Equipamento *", locationId }: Props) {
   const [search, setSearch] = useState("");
   const [cat, setCat] = useState<string>("all");
   const term = search.trim().toLowerCase();
   const cats = Array.from(new Set(equipments.map((e) => e.category || "other")));
-  const list = equipments.filter((eq) => (cat === "all" || (eq.category || "other") === cat)).filter((eq) =>
+  // Filtrar por local: mostrar equipamentos deste local OU sem local
+  const locationFiltered = locationId
+    ? equipments.filter((eq) => !eq.location_id || eq.location_id === locationId)
+    : equipments;
+  const list = locationFiltered.filter((eq) => (cat === "all" || (eq.category || "other") === cat)).filter((eq) =>
     !term ||
-    [eq.name, eq.brand, eq.model, eq.manufacture_year ? String(eq.manufacture_year) : null, eq.serial_number, eq.outdoor_model, eq.outdoor_serial_number, eq.location]
+    [eq.name, eq.brand, eq.model, eq.manufacture_year ? String(eq.manufacture_year) : null, eq.serial_number, eq.outdoor_model, eq.outdoor_serial_number, eq.location, eq.location_name]
       .filter(Boolean).join(" ").toLowerCase().includes(term),
   );
 
@@ -91,6 +99,7 @@ export function EquipmentPicker({ equipments, selected, parts, onToggle, onPartC
                         {isAc && (eq.outdoor_model || eq.outdoor_serial_number) && (
                           <div>Exterior: {eq.outdoor_model && `Modelo ${eq.outdoor_model}`}{eq.outdoor_model && eq.outdoor_serial_number && " • "}{eq.outdoor_serial_number && `S/N ${eq.outdoor_serial_number}`}</div>
                         )}
+                        {eq.location_name && <div className="flex items-center gap-1 font-medium text-foreground/70"><MapPin className="h-3 w-3" />{eq.location_name}</div>}
                         {eq.location && <div className="flex items-center gap-1"><MapPin className="h-3 w-3" />{eq.location}</div>}
                       </div>
                     </div>

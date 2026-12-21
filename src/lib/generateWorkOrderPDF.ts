@@ -20,6 +20,7 @@ interface WorkOrderData {
   scheduled_date: string | null;
   client_name: string;
   client_email: string;
+  location_name?: string | null;
   assigned_employees: Array<{ name: string }>;
   total_hours: number | null;
   created_at: string;
@@ -102,9 +103,12 @@ export async function generateWorkOrderPDF(
   doc.setFont("helvetica", "normal");
   doc.text(`Nome: ${workOrderData.client_name}`, 20, sectionY + 8);
   doc.text(`Email: ${workOrderData.client_email}`, 20, sectionY + 16);
+  if (workOrderData.location_name) {
+    doc.text(`Local: ${workOrderData.location_name}`, 20, sectionY + 24);
+  }
   
   // Equipments
-  let eqY = sectionY + 28;
+  let eqY = sectionY + 28 + (workOrderData.location_name ? 8 : 0);
   const eqs = workOrderData.equipments || [];
   if (eqs.length) {
     doc.setFont("helvetica", "bold");

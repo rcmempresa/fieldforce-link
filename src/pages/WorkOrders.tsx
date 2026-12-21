@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Eye, Pencil, Trash2, ArrowLeft, Wrench, Users } from "lucide-react";
+import { Plus, Eye, Pencil, Trash2, ArrowLeft, Wrench, Users, MapPin } from "lucide-react";
 import { fetchMissingMaterialIds } from "@/lib/missingMaterial";
 import { DaysOpenBadge } from "@/components/work-orders/DaysOpenBadge";
 import { equipmentLinkLabel } from "@/lib/equipmentLabel";
@@ -35,9 +35,11 @@ interface WorkOrder {
   created_at: string;
   needs_scheduling?: boolean | null;
   client_id: string;
+  location_id?: string | null;
   profiles: {
     name: string;
   };
+  client_locations?: { name: string } | null;
   work_order_equipments?: Array<{
     unit_part: string | null;
     equipments: { id: string; name: string; equipment_type: string | null; serial_number: string | null; outdoor_serial_number: string | null } | null;
@@ -95,12 +97,14 @@ export default function WorkOrders() {
         created_at,
         needs_scheduling,
         client_id,
+        location_id,
         description,
         notes,
         profiles!work_orders_client_id_fkey (
           name,
           company_name
         ),
+        client_locations ( name ),
         work_order_equipments (
           unit_part,
           equipments ( id, name, equipment_type, serial_number, outdoor_serial_number, brand, model, outdoor_model, location )
@@ -403,6 +407,9 @@ export default function WorkOrders() {
                       })()}
                       <p className="text-xs text-muted-foreground">
                         Cliente: {order.profiles.name}
+                        {(order as any).client_locations?.name && (
+                          <> • <span className="inline-flex items-center gap-0.5"><MapPin className="h-3 w-3" />{(order as any).client_locations.name}</span></>
+                        )}
                         {order.scheduled_date && (
                           <> • Agendado: {formatDateTime(order.scheduled_date)}</>
                         )}

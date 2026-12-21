@@ -12,6 +12,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { EquipmentFormFields, emptyEquipmentForm, equipmentPayload, type EquipmentFormData } from "./EquipmentFormFields";
+import { fetchClientLocations, type ClientLocation } from "@/lib/locations";
 
 interface ClientChoice {
   id: string;
@@ -38,16 +39,26 @@ export function CreateEquipmentDialog({
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState<EquipmentFormData>(emptyEquipmentForm);
   const [pickedClient, setPickedClient] = useState("");
+  const [clientLocations, setClientLocations] = useState<ClientLocation[]>([]);
   const { toast } = useToast();
 
   useEffect(() => {
     if (!open) {
       setFormData(emptyEquipmentForm);
       setPickedClient("");
+      setClientLocations([]);
     }
   }, [open]);
 
   const resolvedClientId = clientId ?? pickedClient;
+
+  useEffect(() => {
+    if (resolvedClientId) {
+      fetchClientLocations(resolvedClientId).then(setClientLocations);
+    } else {
+      setClientLocations([]);
+    }
+  }, [resolvedClientId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +73,7 @@ export function CreateEquipmentDialog({
     setLoading(true);
     const { error } = await supabase
       .from("equipments")
-      .insert({ ...equipmentPayload(formData), client_id: resolvedClientId });
+      .insert({ ...equipmentPayload(formData), client_id: resolvedClientId } as any);
     setLoading(false);
 
     if (error) {
@@ -98,7 +109,7 @@ export function CreateEquipmentDialog({
               </Select>
             </div>
           )}
-          <EquipmentFormFields value={formData} onChange={setFormData} />
+          <EquipmentFormFields value={formData} onChange={setFormData} clientLocations={clientLocations} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
             <Button type="submit" disabled={loading}>{loading ? "A criar..." : "Criar Equipamento"}</Button>

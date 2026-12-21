@@ -38,6 +38,8 @@ import {
 } from "@/lib/employeeAvailability";
 import { SlotDateTimePicker } from "./SlotDateTimePicker";
 import { ManageWorkOrderEquipmentsDialog } from "./ManageWorkOrderEquipmentsDialog";
+import { LocationSelect } from "./LocationSelect";
+import { fetchClientLocations, type ClientLocation } from "@/lib/locations";
 
 interface EditWorkOrderDialogProps {
   open: boolean;
@@ -60,6 +62,7 @@ export function EditWorkOrderDialog({
 }: EditWorkOrderDialogProps) {
   const [loading, setLoading] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [clientLocations, setClientLocations] = useState<ClientLocation[]>([]);
   const [eqOpen, setEqOpen] = useState(false);
   const [eqCount, setEqCount] = useState(0);
   const loadEqCount = async () => {
@@ -80,6 +83,7 @@ export function EditWorkOrderDialog({
     scheduled_date: "",
     notes: "",
     address: "",
+    location_id: "",
     service_types: [] as string[],
   });
   const { toast } = useToast();
@@ -147,23 +151,28 @@ export function EditWorkOrderDialog({
       .single();
 
     if (data) {
+      const d = data as any;
+      if (d.client_id) {
+        fetchClientLocations(d.client_id).then(setClientLocations);
+      }
       setFormData({
-        title: data.title || "",
-        description: data.description || "",
-        status: data.status || "",
-        priority: data.priority || "",
-        scheduled_date: data.scheduled_date
+        title: d.title || "",
+        description: d.description || "",
+        status: d.status || "",
+        priority: d.priority || "",
+        scheduled_date: d.scheduled_date
           ? (() => {
-              const d = new Date(data.scheduled_date);
+              const dt = new Date(d.scheduled_date);
               const pad = (n: number) => String(n).padStart(2, "0");
-              return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
-                d.getDate()
-              )}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+              return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(
+                dt.getDate()
+              )}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
             })()
           : "",
-        notes: data.notes || "",
-        address: data.address || "",
-        service_types: workOrderServiceTypes(data),
+        notes: d.notes || "",
+        address: d.address || "",
+        location_id: d.location_id || "",
+        service_types: workOrderServiceTypes(d),
       });
     }
   };
@@ -209,7 +218,8 @@ export function EditWorkOrderDialog({
         needs_scheduling: formData.scheduled_date ? false : undefined,
         notes: formData.notes,
         address: formData.address || null,
-      })
+        location_id: formData.location_id || null,
+      } as any)
       .eq("id", workOrder.id);
 
     if (error) {
@@ -495,6 +505,18 @@ export function EditWorkOrderDialog({
               setFormData((prev) => ({ ...prev, scheduled_date: value }))
             }
             excludeWorkOrderId={workOrder.id}
+          />
+
+          <LocationSelect
+            locations={clientLocations}
+            value={formData.location_id}
+            onChange={(locId, addr) =>
+              setFormData((prev) => ({
+                ...prev,
+                location_id: locId,
+                address: addr || prev.address,
+              }))
+            }
           />
 
           <div className="space-y-2">

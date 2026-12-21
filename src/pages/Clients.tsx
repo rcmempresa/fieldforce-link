@@ -4,7 +4,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Mail, Phone, Trash2, Edit, Building2, MapPin, Package, ChevronDown, ChevronUp, Plus, CalendarIcon, Briefcase, ArrowLeft, Clock, ChevronLeft, ChevronRight, X, Hash } from "lucide-react";
+import { Search, Mail, Phone, Trash2, Edit, Building2, MapPin, Package, ChevronDown, ChevronUp, Plus, CalendarIcon, Briefcase, ArrowLeft, Clock, ChevronLeft, ChevronRight, X, Hash, Layers } from "lucide-react";
 import { EquipmentAttachments } from "@/components/equipments/EquipmentAttachments";
 import { EquipmentHistory } from "@/components/equipments/EquipmentHistory";
 import { EquipmentKnowledge } from "@/components/equipments/EquipmentKnowledge";
@@ -36,6 +36,7 @@ import { entryRegime } from "@/lib/workRegime";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataPagination } from "@/components/ui/data-pagination";
+import { ClientLocationsDialog } from "@/components/clients/ClientLocationsDialog";
 
 interface Equipment {
   id: string;
@@ -116,6 +117,12 @@ export default function Clients() {
   const [hoursStats, setHoursStats] = useState<HoursStats | null>(null);
   const [loadingHours, setLoadingHours] = useState(false);
   const [equipmentSearch, setEquipmentSearch] = useState<Record<string, string>>({});
+  const [locationsDialogOpen, setLocationsDialogOpen] = useState(false);
+  const [locationsClient, setLocationsClient] = useState<Client | null>(null);
+  const [convertDialogOpen, setConvertDialogOpen] = useState(false);
+  const [convertSource, setConvertSource] = useState<Client | null>(null);
+  const [convertTargetId, setConvertTargetId] = useState("");
+  const [convertLoading, setConvertLoading] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
   const calendarSectionRef = useRef<HTMLDivElement | null>(null);
@@ -244,6 +251,25 @@ export default function Clients() {
         )
       : [...clients];
     setFilteredClients(filtered);
+  };
+
+  const handleConvert = async () => {
+    if (!convertSource || !convertTargetId) return;
+    setConvertLoading(true);
+    const { error } = await (supabase as any).rpc("convert_client_to_location", {
+      _source: convertSource.id,
+      _target: convertTargetId,
+    });
+    setConvertLoading(false);
+    if (error) {
+      toast({ title: "Erro ao converter", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Conversão concluída", description: `${convertSource.name} convertido em local.` });
+      setConvertDialogOpen(false);
+      setConvertSource(null);
+      setConvertTargetId("");
+      fetchClients();
+    }
   };
 
   const handleDelete = async () => {
@@ -636,6 +662,34 @@ export default function Clients() {
                             <Plus className="h-4 w-4 sm:mr-0" />
                             <span className="ml-1 sm:hidden">Equipamento</span>
                           </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setLocationsClient(client);
+                              setLocationsDialogOpen(true);
+                            }}
+                            className="flex-1 sm:flex-none"
+                          >
+                            <Layers className="h-4 w-4 sm:mr-0" />
+                            <span className="ml-1 sm:hidden">Locais</span>
+                          </Button>
+                          {isManager && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setConvertSource(client);
+                                setConvertTargetId("");
+                                setConvertDialogOpen(true);
+                              }}
+                              className="flex-1 sm:flex-none text-muted-foreground"
+                              title="Converter em local de outro cliente"
+                            >
+                              <ArrowLeft className="h-4 w-4 sm:mr-0 rotate-180" />
+                              <span className="ml-1 sm:hidden">Converter</span>
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="ghost"
@@ -1146,6 +1200,59 @@ export default function Clients() {
               className="bg-destructive text-destructive-foreground"
             >
               Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog — Locais do cliente */}
+      {locationsClient && (
+        <ClientLocationsDialog
+          open={locationsDialogOpen}
+          onOpenChange={(o) => { setLocationsDialogOpen(o); if (!o) setLocationsClient(null); }}
+          clientId={locationsClient.id}
+          clientName={locationsClient.company_name || locationsClient.name}
+          isManager={isManager}
+        />
+      )}
+
+      {/* Dialog — Converter cliente em local de outro */}
+      <AlertDialog open={convertDialogOpen} onOpenChange={setConvertDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Converter em Local</AlertDialogTitle>
+            <AlertDialogDescription>
+              Converter <strong>{convertSource?.company_name || convertSource?.name}</strong> em local de outro cliente?
+              As OTs, equipamentos, contratos e orçamentos serão movidos para o cliente de destino.
+              O acesso deste cliente ficará bloqueado.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="px-4 pb-2">
+            <Select value={convertTargetId} onValueChange={setConvertTargetId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Escolher cliente de destino..." />
+              </SelectTrigger>
+              <SelectContent className="bg-popover z-50">
+                {clients
+                  .filter((c) => c.id !== convertSource?.id)
+                  .map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.company_name || c.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => { setConvertSource(null); setConvertTargetId(""); }}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!convertTargetId || convertLoading}
+              onClick={handleConvert}
+              className="bg-destructive text-destructive-foreground"
+            >
+              {convertLoading ? "A converter..." : "Converter"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

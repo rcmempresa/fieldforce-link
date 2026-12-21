@@ -4,6 +4,8 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { Snowflake, Wrench } from "lucide-react";
 import { EQUIPMENT_CATEGORY_LABEL, type EquipmentCategory } from "@/lib/equipmentLabel";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { type ClientLocation } from "@/lib/locations";
 
 export interface EquipmentFormData {
   equipment_type: "general" | "ac";
@@ -16,6 +18,7 @@ export interface EquipmentFormData {
   outdoor_model: string;
   outdoor_serial_number: string;
   location: string;
+  location_id: string;
   notes: string;
   voltage: string;
   power: string;
@@ -34,6 +37,7 @@ export const emptyEquipmentForm: EquipmentFormData = {
   outdoor_model: "",
   outdoor_serial_number: "",
   location: "",
+  location_id: "",
   notes: "",
   voltage: "",
   power: "",
@@ -86,6 +90,7 @@ export function equipmentPayload(f: EquipmentFormData) {
     outdoor_model: isAc ? f.outdoor_model || null : null,
     outdoor_serial_number: isAc ? f.outdoor_serial_number || null : null,
     location: f.location || null,
+    location_id: f.location_id || null,
     notes: f.notes || null,
     voltage: specs ? f.voltage.trim() || null : null,
     power: specs ? f.power.trim() || null : null,
@@ -97,9 +102,10 @@ export function equipmentPayload(f: EquipmentFormData) {
 interface Props {
   value: EquipmentFormData;
   onChange: (v: EquipmentFormData) => void;
+  clientLocations?: ClientLocation[];
 }
 
-export function EquipmentFormFields({ value, onChange }: Props) {
+export function EquipmentFormFields({ value, onChange, clientLocations = [] }: Props) {
   const set = (k: keyof EquipmentFormData, v: string) => onChange({ ...value, [k]: v });
   const isAc = value.equipment_type === "ac";
 
@@ -226,8 +232,28 @@ export function EquipmentFormFields({ value, onChange }: Props) {
         </div>
       )}
 
+      {clientLocations.length > 0 && (
+        <div className="space-y-2">
+          <Label>Local</Label>
+          <Select
+            value={value.location_id || "_none"}
+            onValueChange={(v) => set("location_id", v === "_none" ? "" : v)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Sem local específico" />
+            </SelectTrigger>
+            <SelectContent className="bg-popover z-50">
+              <SelectItem value="_none">Sem local específico</SelectItem>
+              {clientLocations.map((loc) => (
+                <SelectItem key={loc.id} value={loc.id}>{loc.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
       <div className="space-y-2">
-        <Label htmlFor="eq-location">Localização / Morada</Label>
+        <Label htmlFor="eq-location">Localização / Morada <span className="text-muted-foreground font-normal">(sala, piso, etc.)</span></Label>
         <Input id="eq-location" value={value.location} onChange={(e) => set("location", e.target.value)} />
       </div>
 

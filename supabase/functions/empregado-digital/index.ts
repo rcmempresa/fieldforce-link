@@ -303,7 +303,7 @@ Deno.serve(async (req) => {
         const unassigned = p.unassigned === true || p.unassigned === "true";
         const clientJoin = clientSearch ? "client:profiles!work_orders_client_id_fkey!inner(id, name, company_name)" : "client:profiles!work_orders_client_id_fkey(id, name, company_name)";
         let q = db.from("work_orders")
-          .select(`id, reference, title, status, priority, service_type, service_types, scheduled_date, needs_scheduling, is_after_hours, total_hours, address, missing_material_since, missing_material_note, ${clientJoin}, work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name))`)
+          .select(`id, reference, title, status, priority, service_type, service_types, scheduled_date, needs_scheduling, is_after_hours, total_hours, address, missing_material_since, missing_material_note, ${clientJoin}, client_locations(name), work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name))`)
           .order("scheduled_date", { ascending: false, nullsFirst: false })
           .limit(limit);
         const priority = str(p.priority, 30);
@@ -380,7 +380,7 @@ Deno.serve(async (req) => {
         const reference = str(p.reference, 50);
         if (!reference) return json({ error: "Missing params.reference" }, 400);
         const { data: rows, error } = await db.from("work_orders")
-          .select("*, client:profiles!work_orders_client_id_fkey(id, name, company_name, phone, address), work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name)), work_order_equipments(*, equipments(*)), work_order_materials(*), time_entries(id, user_id, start_time, end_time, duration_hours, work_regime, pause_reason, note)")
+          .select("*, client:profiles!work_orders_client_id_fkey(id, name, company_name, phone, address), client_locations(name), work_order_assignments(user_id, tecnico_status, profiles!work_order_assignments_user_id_fkey(name)), work_order_equipments(*, equipments(*)), work_order_materials(*), time_entries(id, user_id, start_time, end_time, duration_hours, work_regime, pause_reason, note)")
           .ilike("reference", `%${reference}%`)
           .order("reference", { ascending: true })
           .limit(6);
@@ -1062,7 +1062,7 @@ case "horas_por_cliente": {
         const search = str(p.search, 100);
         const clientSearch = str(p.client_search, 100);
         let q = db.from("equipments")
-          .select("id, name, brand, model, serial_number, category, equipment_type, location, manufacture_year, client:profiles!equipments_client_id_fkey(id, name, company_name)")
+          .select("id, name, brand, model, serial_number, category, equipment_type, location, manufacture_year, client:profiles!equipments_client_id_fkey(id, name, company_name), client_locations(name)")
           .order("name").limit(limit);
         if (clientSearch) {
           const c = await findWriteProfile(db, clientSearch, true);

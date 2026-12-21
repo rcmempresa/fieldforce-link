@@ -346,7 +346,8 @@ export default function WorkOrderDetails() {
           name,
           company_name,
           phone
-        )
+        ),
+        client_locations ( name, address )
       `)
       .eq("id", id)
       .single();
@@ -783,15 +784,18 @@ export default function WorkOrderDetails() {
               </CardContent>
             </Card>
 
-            {/* Address Card */}
-            {workOrder.address && (
+            {/* Address / Location Card */}
+            {((workOrder as any).client_locations?.name || workOrder.address) && (
               <Card className="bg-muted/50 border-accent/20">
                 <CardContent className="pt-6">
                   <div className="flex items-start gap-3">
                     <MapPin className="h-5 w-5 text-accent mt-0.5" />
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-accent">Morada do Local</p>
-                      <p className="text-base mt-1">{workOrder.address}</p>
+                      {(workOrder as any).client_locations?.name && (
+                        <p className="text-sm font-semibold text-accent">{(workOrder as any).client_locations.name}</p>
+                      )}
+                      <p className="text-sm font-medium text-accent">{(workOrder as any).client_locations?.name ? "Morada" : "Morada do Local"}</p>
+                      {workOrder.address && <p className="text-base mt-1">{workOrder.address}</p>}
                     </div>
                   </div>
                 </CardContent>

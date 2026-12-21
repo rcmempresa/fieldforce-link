@@ -19,6 +19,8 @@ import { useToast } from "@/hooks/use-toast";
 import { EquipmentPicker, EQUIPMENT_SELECT, type PickerEquipment } from "@/components/equipments/EquipmentPicker";
 import { buildEquipmentTitle, type UnitPart } from "@/lib/equipmentLabel";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LocationSelect } from "./LocationSelect";
+import { fetchClientLocations, type ClientLocation } from "@/lib/locations";
 
 interface CreateClientWorkOrderDialogProps {
   open: boolean;
@@ -37,6 +39,7 @@ export function CreateClientWorkOrderDialog({
   const [equipmentParts, setEquipmentParts] = useState<Record<string, UnitPart>>({});
   const [loading, setLoading] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [clientLocations, setClientLocations] = useState<ClientLocation[]>([]);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -44,6 +47,7 @@ export function CreateClientWorkOrderDialog({
     service_types: [] as string[],
     priority: "medium",
     address: "",
+    location_id: "",
     scheduled_date: "",
     needs_scheduling: false,
   });
@@ -53,6 +57,7 @@ export function CreateClientWorkOrderDialog({
     if (open && clientId) {
       fetchEquipments();
       setEquipmentParts({});
+      fetchClientLocations(clientId).then(setClientLocations);
     }
   }, [open, clientId]);
 
@@ -109,7 +114,8 @@ export function CreateClientWorkOrderDialog({
       .insert({
         title: generatedTitle,
         description: formData.description,
-        client_id: user.id, // Use authenticated user ID to satisfy RLS policy
+        client_id: user.id,
+        location_id: formData.location_id || null,
         service_type: legacyServiceType(formData.service_types),
         service_types: formData.service_types,
         priority: formData.priority as "low" | "medium" | "high",
@@ -118,7 +124,7 @@ export function CreateClientWorkOrderDialog({
         needs_scheduling: formData.needs_scheduling,
         created_by: user.id,
         status: "awaiting_approval" as const,
-      })
+      } as any)
       .select()
       .single();
 
@@ -200,6 +206,7 @@ export function CreateClientWorkOrderDialog({
       service_types: [] as string[],
       priority: "medium",
       address: "",
+      location_id: "",
       scheduled_date: "",
       needs_scheduling: false,
     });
@@ -215,12 +222,24 @@ export function CreateClientWorkOrderDialog({
           <DialogTitle>Nova Solicitação de Serviço</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <LocationSelect
+            locations={clientLocations}
+            value={formData.location_id}
+            onChange={(locId, addr) =>
+              setFormData((prev) => ({
+                ...prev,
+                location_id: locId,
+                address: addr || prev.address,
+              }))
+            }
+          />
           <EquipmentPicker
             equipments={equipments}
             selected={formData.equipment_ids}
             parts={equipmentParts}
             onToggle={toggleEquipment}
             onPartChange={(id, p) => setEquipmentParts((prev) => ({ ...prev, [id]: p }))}
+            locationId={formData.location_id || undefined}
           />
 
           {formData.equipment_ids.length === 0 && (

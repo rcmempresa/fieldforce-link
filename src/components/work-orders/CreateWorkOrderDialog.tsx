@@ -39,6 +39,8 @@ import {
   MAX_PER_SLOT,
 } from "@/lib/employeeAvailability";
 import { SlotDateTimePicker } from "./SlotDateTimePicker";
+import { LocationSelect } from "./LocationSelect";
+import { fetchClientLocations, type ClientLocation } from "@/lib/locations";
 
 interface CreateWorkOrderDialogProps {
   open: boolean;
@@ -70,10 +72,12 @@ export function CreateWorkOrderDialog({
   const [overbookingConfirm, setOverbookingConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [clientLocations, setClientLocations] = useState<ClientLocation[]>([]);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
     client_id: "",
+    location_id: "",
     equipment_ids: [] as string[],
     employee_ids: [] as string[],
     service_types: [] as string[],
@@ -93,9 +97,11 @@ export function CreateWorkOrderDialog({
   useEffect(() => {
     if (formData.client_id) {
       fetchEquipments(formData.client_id);
+      fetchClientLocations(formData.client_id).then(setClientLocations);
     } else {
       setEquipments([]);
-      setFormData(prev => ({ ...prev, equipment_ids: [] }));
+      setClientLocations([]);
+      setFormData(prev => ({ ...prev, equipment_ids: [], location_id: "" }));
     }
     setEquipmentParts({});
   }, [formData.client_id]);
@@ -262,6 +268,7 @@ export function CreateWorkOrderDialog({
         title: generatedTitle,
         description: formData.description,
         client_id: formData.client_id,
+        location_id: formData.location_id || null,
         service_type: legacyServiceType(formData.service_types),
         service_types: formData.service_types,
         priority: formData.priority as "low" | "medium" | "high",
@@ -269,7 +276,7 @@ export function CreateWorkOrderDialog({
         address: formData.address || null,
         created_by: user.id,
         status: "pending" as const,
-      })
+      } as any)
       .select()
       .single();
 
@@ -399,10 +406,12 @@ export function CreateWorkOrderDialog({
     });
     
     setEquipmentParts({});
+    setClientLocations([]);
     setFormData({
       title: "",
       description: "",
       client_id: "",
+      location_id: "",
       equipment_ids: [],
       employee_ids: [],
       service_types: [] as string[],
@@ -443,13 +452,27 @@ export function CreateWorkOrderDialog({
           </div>
 
           {formData.client_id && (
-            <EquipmentPicker
-              equipments={equipments}
-              selected={formData.equipment_ids}
-              parts={equipmentParts}
-              onToggle={toggleEquipment}
-              onPartChange={(id, p) => setEquipmentParts((prev) => ({ ...prev, [id]: p }))}
-            />
+            <>
+              <LocationSelect
+                locations={clientLocations}
+                value={formData.location_id}
+                onChange={(locId, addr) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    location_id: locId,
+                    address: addr || prev.address,
+                  }))
+                }
+              />
+              <EquipmentPicker
+                equipments={equipments}
+                selected={formData.equipment_ids}
+                parts={equipmentParts}
+                onToggle={toggleEquipment}
+                onPartChange={(id, p) => setEquipmentParts((prev) => ({ ...prev, [id]: p }))}
+                locationId={formData.location_id || undefined}
+              />
+            </>
           )}
 
           {formData.client_id && formData.equipment_ids.length === 0 && (

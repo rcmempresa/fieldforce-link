@@ -34,9 +34,11 @@ interface EquipmentRow {
   refrigerant_charge_kg?: number | null;
   serial_number: string | null;
   location: string | null;
+  location_id: string | null;
   notes: string | null;
   category: string | null;
   created_at: string;
+  client_locations?: { name: string } | null;
 }
 
 interface ClientRow {
@@ -68,7 +70,7 @@ export default function Equipments() {
       supabase
         .from("equipments")
         .select(
-          "id, client_id, name, brand, model, manufacture_year, serial_number, location, notes, category, created_at, voltage, power, refrigerant, refrigerant_charge_kg"
+          "id, client_id, name, brand, model, manufacture_year, serial_number, location, location_id, notes, category, created_at, voltage, power, refrigerant, refrigerant_charge_kg, client_locations(name)"
         )
         .order("created_at", { ascending: false }),
       supabase.from("user_roles").select("user_id").eq("role", "client"),
@@ -253,6 +255,12 @@ export default function Equipments() {
                             <Building2 className="h-3.5 w-3.5" />
                             {clientLabel(eq.client_id)}
                           </span>
+                          {eq.client_locations?.name && (
+                            <span className="flex items-center gap-1 font-semibold">
+                              <MapPin className="h-3.5 w-3.5" />
+                              {eq.client_locations.name}
+                            </span>
+                          )}
                           {eq.location && (
                             <span className="flex items-center gap-1">
                               <MapPin className="h-3.5 w-3.5" />
