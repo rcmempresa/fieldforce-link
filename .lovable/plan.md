@@ -28,7 +28,7 @@ Na página Clientes, o gerente ganha a ação «Converter em local de outro clie
 - os emails adicionais do cliente antigo passam para o cliente de destino;
 - o cliente antigo sai da lista de clientes e a sua conta deixa de poder entrar.
 
-Conversões feitas logo na entrega, para o Grupo Sousa:
+Conversões feitas logo na entrega, para o Grupo Sousa, limitadas aos quatro locais confirmados:
 
 | Cliente atual | OTs | Equipamentos | Conta com acesso real |
 |---|---|---|---|
@@ -41,7 +41,7 @@ As 5 OTs e os 3 equipamentos que o Grupo Sousa já tem ficam sem local até o ge
 
 Atenção à RESO: é a única com uma pessoa que já entrou na app (em setembro). Depois da conversão esse acesso deixa de funcionar; o email fica como contacto adicional do Grupo Sousa para continuar a receber os avisos. Quem entra passa a ser a conta do Grupo Sousa.
 
-Outros clientes a converter («etc.») podem ser feitos pelo gerente com a mesma ação, sem nova alteração à app.
+Não serão convertidos outros clientes nesta alteração. No futuro, o gerente poderá usar a mesma ação para acrescentar outros locais.
 
 ## 4. Assistente digital
 
