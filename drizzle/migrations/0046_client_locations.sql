@@ -1,0 +1,37 @@
+CREATE TABLE public.client_locations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), client_id uuid NOT NULL REFERENCES public.profiles(id), name text NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 200), address text, notes text, active boolean NOT NULL DEFAULT true, source_client_id uuid UNIQUE REFERENCES public.profiles(id), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX client_locations_client_idx ON public.client_locations(client_id,name,id);
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.client_locations TO authenticated; GRANT ALL ON public.client_locations TO service_role;
+ALTER TABLE public.client_locations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.work_orders ADD COLUMN location_id uuid REFERENCES public.client_locations(id);
+ALTER TABLE public.equipments ADD COLUMN location_id uuid REFERENCES public.client_locations(id);
+ALTER TABLE public.maintenance_contracts ADD COLUMN location_id uuid REFERENCES public.client_locations(id);
+ALTER TABLE public.quotes ADD COLUMN location_id uuid REFERENCES public.client_locations(id);
+CREATE INDEX work_orders_location_idx ON public.work_orders(location_id); CREATE INDEX equipments_location_idx ON public.equipments(location_id); CREATE INDEX maintenance_contracts_location_idx ON public.maintenance_contracts(location_id); CREATE INDEX quotes_location_idx ON public.quotes(location_id);
+CREATE POLICY locations_read ON public.client_locations FOR SELECT TO authenticated USING ((select public.has_role((select auth.uid()),'manager')) OR client_id=(select auth.uid()) OR id IN (SELECT location_id FROM public.work_orders WHERE location_id IS NOT NULL));
+CREATE POLICY locations_insert ON public.client_locations FOR INSERT TO authenticated WITH CHECK ((select public.has_role((select auth.uid()),'manager')) OR (client_id=(select auth.uid()) AND source_client_id IS NULL AND active AND (select public.has_role((select auth.uid()),'client'))));
+CREATE POLICY locations_update ON public.client_locations FOR UPDATE TO authenticated USING ((select public.has_role((select auth.uid()),'manager'))) WITH CHECK ((select public.has_role((select auth.uid()),'manager')));
+CREATE POLICY locations_delete ON public.client_locations FOR DELETE TO authenticated USING ((select public.has_role((select auth.uid()),'manager')));
+CREATE TRIGGER client_locations_updated BEFORE UPDATE ON public.client_locations FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+CREATE FUNCTION public.validate_client_location() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE l record; BEGIN
+IF EXISTS(SELECT 1 FROM public.client_locations WHERE source_client_id=NEW.client_id) THEN RAISE EXCEPTION 'Este cliente foi convertido num local. Escolha o cliente de destino.'; END IF;
+IF NEW.location_id IS NOT NULL THEN SELECT * INTO l FROM public.client_locations WHERE id=NEW.location_id; IF l.id IS NULL OR l.client_id<>NEW.client_id THEN RAISE EXCEPTION 'O local não pertence ao cliente selecionado.'; END IF; IF NOT l.active AND (TG_OP='INSERT' OR NEW.location_id IS DISTINCT FROM OLD.location_id) THEN RAISE EXCEPTION 'Este local está desativado.'; END IF; END IF; RETURN NEW; END $$;
+CREATE TRIGGER work_orders_location_valid BEFORE INSERT OR UPDATE ON public.work_orders FOR EACH ROW EXECUTE FUNCTION public.validate_client_location(); CREATE TRIGGER equipments_location_valid BEFORE INSERT OR UPDATE ON public.equipments FOR EACH ROW EXECUTE FUNCTION public.validate_client_location(); CREATE TRIGGER maintenance_contracts_location_valid BEFORE INSERT OR UPDATE ON public.maintenance_contracts FOR EACH ROW EXECUTE FUNCTION public.validate_client_location(); CREATE TRIGGER quotes_location_valid BEFORE INSERT OR UPDATE ON public.quotes FOR EACH ROW EXECUTE FUNCTION public.validate_client_location();
+CREATE FUNCTION public.convert_client_to_location(_source uuid,_target uuid) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE s record; lid uuid; contact text; BEGIN
+IF NOT public.has_role(auth.uid(),'manager') THEN RAISE EXCEPTION 'Sem permissão'; END IF; IF _source=_target THEN RAISE EXCEPTION 'Escolha outro cliente de destino'; END IF;
+PERFORM id FROM public.profiles WHERE id IN (_source,_target) ORDER BY id FOR UPDATE;
+SELECT id INTO lid FROM public.client_locations WHERE source_client_id=_source;
+IF lid IS NOT NULL THEN IF EXISTS(SELECT 1 FROM public.client_locations WHERE id=lid AND client_id=_target) THEN RETURN lid; END IF; RAISE EXCEPTION 'Cliente já convertido para outro destino'; END IF;
+IF NOT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=_source AND role='client') OR NOT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=_target AND role='client') THEN RAISE EXCEPTION 'Origem e destino devem ser clientes'; END IF;
+IF EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=_source AND role<>'client') THEN RAISE EXCEPTION 'Não é possível converter um funcionário ou gerente'; END IF;
+IF EXISTS(SELECT 1 FROM public.client_hour_quotas WHERE client_id=_source) THEN RAISE EXCEPTION 'Este cliente tem um contrato de horas; resolva-o antes da conversão'; END IF;
+IF EXISTS(SELECT 1 FROM public.client_locations WHERE client_id=_source) THEN RAISE EXCEPTION 'Este cliente já tem locais; transfira-os antes da conversão'; END IF;
+SELECT * INTO s FROM public.profiles WHERE id=_source;
+INSERT INTO public.client_locations(client_id,name,address,notes) VALUES(_target,COALESCE(NULLIF(s.company_name,''),s.name),s.address,'Convertido de cliente') RETURNING id INTO lid;
+UPDATE public.work_orders SET client_id=_target,location_id=lid WHERE client_id=_source; UPDATE public.equipments SET client_id=_target,location_id=lid WHERE client_id=_source; UPDATE public.maintenance_contracts SET client_id=_target,location_id=lid WHERE client_id=_source; UPDATE public.quotes SET client_id=_target,location_id=lid WHERE client_id=_source;
+INSERT INTO public.client_emails(user_id,email,label) SELECT _target,email,label FROM public.client_emails ce WHERE user_id=_source AND NOT EXISTS(SELECT 1 FROM public.client_emails dst WHERE dst.user_id=_target AND lower(dst.email)=lower(ce.email)) ON CONFLICT DO NOTHING;
+DELETE FROM public.client_emails WHERE user_id=_source;
+SELECT email INTO contact FROM auth.users WHERE id=_source; IF s.notification_email IS NOT NULL THEN contact:=s.notification_email; END IF;
+IF contact IS NOT NULL AND contact NOT LIKE '%@placeholder.nrtechsolucion.pt' THEN INSERT INTO public.client_emails(user_id,email,label) SELECT _target,contact,s.name WHERE NOT EXISTS(SELECT 1 FROM public.client_emails WHERE user_id=_target AND lower(email)=lower(contact)) ON CONFLICT DO NOTHING; END IF;
+UPDATE public.client_locations SET source_client_id=_source WHERE id=lid; DELETE FROM public.user_roles WHERE user_id=_source AND role='client'; RETURN lid; END $$;
+REVOKE ALL ON FUNCTION public.convert_client_to_location(uuid,uuid) FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.convert_client_to_location(uuid,uuid) TO authenticated,service_role;
+REVOKE ALL ON FUNCTION public.validate_client_location() FROM PUBLIC,anon,authenticated;

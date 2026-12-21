@@ -1,5 +1,9 @@
 # Current tasks
 
+- [ ] Add client locations, ownership validation and manager-only conversion.
+- [ ] Wire location selection, filtering and display into OTs, equipment, calendars, PDFs and notifications; update the digital assistant.
+- [ ] Transfer the four confirmed clients to Grupo Sousa and verify data, permissions, tests and screens.
+
 - [x] Align empregado-digital unavailability actions and assignment override with the `force` contract; 59 tests passed and the function was deployed. Live verification requires the agent secret.
 
 - [x] Add listar_contratos and historico_equipamento with validated filters and existing report linkage.

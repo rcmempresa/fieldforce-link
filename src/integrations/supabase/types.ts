@@ -127,6 +127,58 @@ export type Database = {
           },
         ]
       }
+      client_locations: {
+        Row: {
+          active: boolean
+          address: string | null
+          client_id: string
+          created_at: string
+          id: string
+          name: string
+          notes: string | null
+          source_client_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          address?: string | null
+          client_id: string
+          created_at?: string
+          id?: string
+          name: string
+          notes?: string | null
+          source_client_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          address?: string | null
+          client_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          notes?: string | null
+          source_client_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_locations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_locations_source_client_id_fkey"
+            columns: ["source_client_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_logs: {
         Row: {
           created_at: string
@@ -360,6 +412,7 @@ export type Database = {
           equipment_type: string
           id: string
           location: string | null
+          location_id: string | null
           manufacture_year: number | null
           model: string | null
           name: string
@@ -382,6 +435,7 @@ export type Database = {
           equipment_type?: string
           id?: string
           location?: string | null
+          location_id?: string | null
           manufacture_year?: number | null
           model?: string | null
           name: string
@@ -403,6 +457,7 @@ export type Database = {
           equipment_type?: string
           id?: string
           location?: string | null
+          location_id?: string | null
           manufacture_year?: number | null
           model?: string | null
           name?: string
@@ -422,6 +477,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "equipments_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
             referencedColumns: ["id"]
           },
         ]
@@ -507,6 +569,7 @@ export type Database = {
           created_by: string | null
           frequency: string
           id: string
+          location_id: string | null
           next_date: string
           notes: string | null
           start_date: string
@@ -521,6 +584,7 @@ export type Database = {
           created_by?: string | null
           frequency: string
           id?: string
+          location_id?: string | null
           next_date?: string
           notes?: string | null
           start_date?: string
@@ -534,6 +598,7 @@ export type Database = {
           created_by?: string | null
           frequency?: string
           id?: string
+          location_id?: string | null
           next_date?: string
           notes?: string | null
           start_date?: string
@@ -546,6 +611,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_contracts_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
             referencedColumns: ["id"]
           },
         ]
@@ -860,6 +932,7 @@ export type Database = {
           id: string
           internal_notes: string | null
           items: NonNullable<Json>
+          location_id: string | null
           notes: string | null
           reference: string | null
           requires_visit: boolean
@@ -888,6 +961,7 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           items?: NonNullable<Json>
+          location_id?: string | null
           notes?: string | null
           reference?: string | null
           requires_visit?: boolean
@@ -915,6 +989,7 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           items?: NonNullable<Json>
+          location_id?: string | null
           notes?: string | null
           reference?: string | null
           requires_visit?: boolean
@@ -942,6 +1017,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
             referencedColumns: ["id"]
           },
           {
@@ -1324,6 +1406,7 @@ export type Database = {
           id: string
           is_after_hours: boolean
           is_labor_hours: boolean
+          location_id: string | null
           missing_material_note: string | null
           missing_material_since: string | null
           needs_scheduling: boolean
@@ -1350,6 +1433,7 @@ export type Database = {
           id?: string
           is_after_hours?: boolean
           is_labor_hours?: boolean
+          location_id?: string | null
           missing_material_note?: string | null
           missing_material_since?: string | null
           needs_scheduling?: boolean
@@ -1375,6 +1459,7 @@ export type Database = {
           id?: string
           is_after_hours?: boolean
           is_labor_hours?: boolean
+          location_id?: string | null
           missing_material_note?: string | null
           missing_material_since?: string | null
           needs_scheduling?: boolean
@@ -1411,6 +1496,13 @@ export type Database = {
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "work_orders_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
+            referencedColumns: ["id"]
+          },
         ]
       }
     }
@@ -1427,6 +1519,10 @@ export type Database = {
         Returns: boolean
       }
       complete_work_order: { Args: { _wo: string }; Returns: undefined }
+      convert_client_to_location: {
+        Args: { _source: string; _target: string }
+        Returns: string
+      }
       create_contract_work_order: {
         Args: { _contract: string; _scheduled?: string; _technician?: string }
         Returns: string
