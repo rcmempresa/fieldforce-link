@@ -22,6 +22,8 @@ import { formatHours, formatHoursDetailed } from "@/lib/formatHours";
 import { entryRegime, regimeLabel } from "@/lib/workRegime";
 import { computeClientHoursStats } from "@/lib/clientHours";
 import { ClientExtraEmails } from "@/components/clients/ClientExtraEmails";
+import { LocationFilter } from "@/components/clients/LocationSelect";
+import { workOrderMatchesLocation } from "@/lib/locations";
 
 interface WorkOrder {
   id: string;
@@ -30,6 +32,7 @@ interface WorkOrder {
   status: string;
   scheduled_date: string | null;
   total_hours: number | null;
+  location_id?: string | null;
   client_locations?: { name: string } | null;
 }
 
@@ -81,6 +84,7 @@ export default function ClientDashboard() {
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [locationFilter, setLocationFilter] = useState("all");
   const [contractedHours, setContractedHours] = useState<number | null>(null);
   const [hoursLocked, setHoursLocked] = useState(false);
   const [equipmentSearch, setEquipmentSearch] = useState("");
@@ -112,7 +116,7 @@ export default function ClientDashboard() {
 
     const { data } = await supabase
       .from("work_orders")
-      .select("id, reference, title, status, scheduled_date, total_hours, client_locations(name)")
+      .select("id, reference, title, status, scheduled_date, total_hours, location_id, client_locations(name)")
       .eq("client_id", user.id)
       .order("created_at", { ascending: false })
       .limit(5);
@@ -132,7 +136,7 @@ export default function ClientDashboard() {
     for (let from = 0; ; from += 500) {
       const { data, error } = await supabase
         .from("work_orders")
-        .select("id, reference, title, status, scheduled_date, total_hours, client_locations(name)")
+        .select("id, reference, title, status, scheduled_date, total_hours, location_id, client_locations(name)")
         .eq("client_id", user.id)
         .order("scheduled_date", { ascending: true })
         .order("id")
@@ -325,22 +329,28 @@ export default function ClientDashboard() {
     fetchEquipments();
   };
 
+  // OTs filtradas pelo local seleccionado
+  const filteredAllWorkOrders = useMemo(
+    () => allWorkOrders.filter(wo => workOrderMatchesLocation(wo.location_id, locationFilter)),
+    [allWorkOrders, locationFilter]
+  );
+
   // Get work orders for the selected calendar month (with scheduled date)
   const workOrdersForMonth = useMemo(() => {
     const monthStart = startOfMonth(calendarMonth);
     const monthEnd = endOfMonth(calendarMonth);
-    
-    return allWorkOrders.filter(wo => {
+
+    return filteredAllWorkOrders.filter(wo => {
       if (!wo.scheduled_date) return false;
       const date = new Date(wo.scheduled_date);
       return date >= monthStart && date <= monthEnd;
     });
-  }, [allWorkOrders, calendarMonth]);
+  }, [filteredAllWorkOrders, calendarMonth]);
 
   // Get work orders without scheduled date (these have hours but no date)
   const workOrdersWithoutDate = useMemo(() => {
-    return allWorkOrders.filter(wo => !wo.scheduled_date);
-  }, [allWorkOrders]);
+    return filteredAllWorkOrders.filter(wo => !wo.scheduled_date);
+  }, [filteredAllWorkOrders]);
 
   // Horas por técnico no mês do calendário
   const techHoursForMonth = useMemo(() => {
@@ -348,14 +358,14 @@ export default function ClientDashboard() {
     const monthEnd = endOfMonth(calendarMonth);
 
     const nameMap: Record<string, string | null> = {};
-    allWorkOrders.forEach(wo => {
+    filteredAllWorkOrders.forEach(wo => {
       wo.people.forEach(a => {
         if (!nameMap[a.user_id]) nameMap[a.user_id] = a.profiles?.name || null;
       });
     });
 
     const techMap: Record<string, { name: string | null; hours: number }> = {};
-    allWorkOrders.forEach(wo => {
+    filteredAllWorkOrders.forEach(wo => {
       (wo.time_entries || []).forEach(te => {
         if (!te.start_time || !te.user_id) return;
         const d = new Date(te.start_time);
@@ -368,11 +378,11 @@ export default function ClientDashboard() {
     return Object.entries(techMap)
       .filter(([, v]) => v.hours > 0)
       .sort((a, b) => b[1].hours - a[1].hours);
-  }, [allWorkOrders, calendarMonth]);
+  }, [filteredAllWorkOrders, calendarMonth]);
 
   // Build hours grouped by the real work date (time_entries.start_time), not by scheduled date.
   const timeEntryHoursByStartDate = useMemo(() => {
-    return allWorkOrders.flatMap(wo =>
+    return filteredAllWorkOrders.flatMap(wo =>
       (wo.time_entries || [])
         .filter(te => te.start_time)
         .map(te => ({
@@ -381,7 +391,7 @@ export default function ClientDashboard() {
           regime: entryRegime(te),
         }))
     );
-  }, [allWorkOrders]);
+  }, [filteredAllWorkOrders]);
 
   // Labor vs post-labor hours for the calendar month
   const regimeHoursForMonth = useMemo(() => {
@@ -441,27 +451,27 @@ export default function ClientDashboard() {
   // Mesmo cálculo que o gerente vê na ficha do cliente
   const hoursStats = useMemo(
     () => computeClientHoursStats(
-      allWorkOrders,
-      allWorkOrders.flatMap(wo => (wo.time_entries || []).map(te => ({ ...te, work_order_id: wo.id }))),
+      filteredAllWorkOrders,
+      filteredAllWorkOrders.flatMap(wo => (wo.time_entries || []).map(te => ({ ...te, work_order_id: wo.id }))),
     ),
-    [allWorkOrders],
+    [filteredAllWorkOrders],
   );
 
   // Get work orders for the selected date
   const workOrdersForSelectedDate = useMemo(() => {
     if (!selectedDate) return [];
-    return allWorkOrders.filter(wo => {
+    return filteredAllWorkOrders.filter(wo => {
       if (!wo.scheduled_date) return false;
       return isSameDay(new Date(wo.scheduled_date), selectedDate);
     });
-  }, [allWorkOrders, selectedDate]);
+  }, [filteredAllWorkOrders, selectedDate]);
 
   // Get dates that have work orders
   const datesWithWorkOrders = useMemo(() => {
-    return allWorkOrders
+    return filteredAllWorkOrders
       .filter(wo => wo.scheduled_date)
       .map(wo => new Date(wo.scheduled_date!));
-  }, [allWorkOrders]);
+  }, [filteredAllWorkOrders]);
 
   return (
     <DashboardLayout title="Dashboard do Cliente">
@@ -639,10 +649,18 @@ export default function ClientDashboard() {
         {/* Calendar Section */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ClipboardList className="h-5 w-5" />
-              Calendário de Ordens de Trabalho
-            </CardTitle>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardList className="h-5 w-5" />
+                Calendário de Ordens de Trabalho
+              </CardTitle>
+              <LocationFilter
+                value={locationFilter}
+                onChange={setLocationFilter}
+                clientId={currentUserId || null}
+                allLabel="Todas as OTs"
+              />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="grid gap-6 lg:grid-cols-2">
@@ -999,13 +1017,13 @@ export default function ClientDashboard() {
             <CardTitle>Últimas Solicitações</CardTitle>
           </CardHeader>
           <CardContent>
-            {workOrders.length === 0 ? (
+            {workOrders.filter(o => workOrderMatchesLocation(o.location_id, locationFilter)).length === 0 ? (
               <p className="text-center text-muted-foreground py-8">
                 Nenhuma solicitação encontrada
               </p>
             ) : (
               <div className="space-y-4">
-                {workOrders.map((order) => (
+                {workOrders.filter(o => workOrderMatchesLocation(o.location_id, locationFilter)).map((order) => (
                   <div key={order.id} className="flex flex-col gap-3 rounded-lg border p-4">
                     <div className="space-y-1">
                       <p className="font-medium">{order.reference}</p>
