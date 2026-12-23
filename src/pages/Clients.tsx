@@ -1,5 +1,5 @@
 import { formatDate, formatDateTime } from "@/lib/formatDate";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,13 +30,16 @@ import { format, isSameDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, st
 import { pt } from "date-fns/locale";
 import { useNavigate } from "react-router-dom";
 import { formatHours, formatHoursDetailed } from "@/lib/formatHours";
-import { computeClientHoursStats } from "@/lib/clientHours";
+import { computeClientHoursStats, type ClientHoursEntry, type ClientHoursWorkOrder } from "@/lib/clientHours";
 import { entryRegime } from "@/lib/workRegime";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataPagination } from "@/components/ui/data-pagination";
 import { ClientLocationsDialog } from "@/components/clients/ClientLocationsDialog";
+import { LocationFilter } from "@/components/clients/LocationSelect";
+import { useClientLocations } from "@/hooks/useClientLocations";
+import { workOrderMatchesLocation } from "@/lib/locations";
 
 interface Equipment {
   id: string;
@@ -71,26 +74,8 @@ interface WorkOrder {
   priority: string;
   scheduled_date?: string | null;
   total_hours?: number;
+  location_id?: string | null;
 }
-
-interface MonthlyHours {
-  month: Date;
-  hours: number;
-  labor: number;
-  after: number;
-  label: string;
-}
-
-interface HoursStats {
-  today: number;
-  thisWeek: number;
-  thisMonth: number;
-  monthlyHistory: MonthlyHours[];
-  byWorkOrder: { [key: string]: { hours: number; reference: string; title: string } };
-  totalLabor: number;
-  totalAfter: number;
-}
-
 
 export default function Clients() {
   const [clients, setClients] = useState<Client[]>([]);
@@ -110,11 +95,13 @@ export default function Clients() {
   const [currentClientId, setCurrentClientId] = useState<string | null>(null);
   const [selectedCalendarClient, setSelectedCalendarClient] = useState<Client | null>(null);
   const [calendarOrders, setCalendarOrders] = useState<WorkOrder[]>([]);
+  const [hourOrders, setHourOrders] = useState<Array<ClientHoursWorkOrder & { location_id?: string | null }>>([]);
+  const [hourEntries, setHourEntries] = useState<ClientHoursEntry[]>([]);
+  const [locationFilter, setLocationFilter] = useState("all");
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [isManager, setIsManager] = useState(false);
-  const [hoursStats, setHoursStats] = useState<HoursStats | null>(null);
   const [loadingHours, setLoadingHours] = useState(false);
   const [equipmentSearch, setEquipmentSearch] = useState<Record<string, string>>({});
   const [locationsDialogOpen, setLocationsDialogOpen] = useState(false);
@@ -126,6 +113,19 @@ export default function Clients() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const calendarSectionRef = useRef<HTMLDivElement | null>(null);
+  const { data: calendarLocations = [] } = useClientLocations(selectedCalendarClient?.id);
+  const filteredCalendarOrders = useMemo(
+    () => calendarOrders.filter((order) => workOrderMatchesLocation(order.location_id, locationFilter)),
+    [calendarOrders, locationFilter]
+  );
+  const filteredHourOrders = useMemo(
+    () => hourOrders.filter((order) => workOrderMatchesLocation(order.location_id, locationFilter)),
+    [hourOrders, locationFilter]
+  );
+  const hoursStats = useMemo(
+    () => selectedCalendarClient ? computeClientHoursStats(filteredHourOrders, hourEntries) : null,
+    [selectedCalendarClient, filteredHourOrders, hourEntries]
+  );
 
   useEffect(() => {
     fetchClients();
@@ -362,7 +362,7 @@ export default function Clients() {
     try {
       const { data, error } = await supabase
         .from('work_orders')
-        .select('id, reference, title, status, priority, scheduled_date, total_hours')
+        .select('id, reference, title, status, priority, scheduled_date, total_hours, location_id')
         .eq('client_id', clientId)
         .order('scheduled_date', { ascending: true });
 
@@ -381,34 +381,23 @@ export default function Clients() {
 
   const fetchClientHours = async (clientId: string) => {
     setLoadingHours(true);
+    setHourOrders([]);
+    setHourEntries([]);
     try {
       // Get all work orders for this client with scheduled_date
       const { data: workOrders, error: woError } = await supabase
         .from('work_orders')
-        .select('id, reference, title, scheduled_date, total_hours')
+        .select('id, reference, title, scheduled_date, total_hours, location_id')
         .eq('client_id', clientId);
 
       if (woError) throw woError;
 
-      if (!workOrders || workOrders.length === 0) {
-        setHoursStats({
-          today: 0,
-          thisWeek: 0,
-          thisMonth: 0,
-          monthlyHistory: [],
-          byWorkOrder: {},
-          totalLabor: 0,
-          totalAfter: 0,
-
-        });
-        setLoadingHours(false);
-        return;
-      }
+      if (!workOrders || workOrders.length === 0) return;
 
       const workOrderIds = workOrders.map(wo => wo.id);
 
       // Todas as sessões dessas OTs, paginadas (a API corta a 1000 linhas por pedido)
-      const timeEntries: any[] = [];
+      const timeEntries: ClientHoursEntry[] = [];
       for (let i = 0; i < workOrderIds.length; i += 100) {
         const chunk = workOrderIds.slice(i, i + 100);
         for (let from = 0; ; from += 1000) {
@@ -424,10 +413,12 @@ export default function Clients() {
         }
       }
 
-      setHoursStats(computeClientHoursStats(workOrders, timeEntries));
-
+      setHourOrders(workOrders);
+      setHourEntries(timeEntries);
     } catch (error) {
       console.error('Error fetching client hours:', error);
+      setHourOrders([]);
+      setHourEntries([]);
       toast({
         title: "Erro",
         description: "Não foi possível carregar as horas trabalhadas",
@@ -481,7 +472,7 @@ export default function Clients() {
   };
 
   const getOrdersForDate = (date: Date) => {
-    return calendarOrders.filter((order) => {
+    return filteredCalendarOrders.filter((order) => {
       if (!order.scheduled_date) return false;
       return isSameDay(new Date(order.scheduled_date), date);
     });
@@ -492,6 +483,7 @@ export default function Clients() {
   };
 
   const handleViewClientCalendar = (client: Client) => {
+    setLocationFilter("all");
     setSelectedCalendarClient(client);
     fetchClientOrders(client.id);
     fetchClientHours(client.id);
@@ -646,9 +638,10 @@ export default function Clients() {
                             variant="outline"
                             onClick={() => handleViewClientCalendar(client)}
                             className="flex-1 sm:flex-none"
+                            title="Ver OTs por local"
                           >
-                            <CalendarIcon className="h-4 w-4 sm:mr-0" />
-                            <span className="ml-1 sm:hidden">Calendário</span>
+                            <CalendarIcon className="h-4 w-4" />
+                            <span className="ml-1">OTs por local</span>
                           </Button>
                           <Button
                             size="sm"
@@ -905,6 +898,21 @@ export default function Clients() {
                 Fechar
               </Button>
             </div>
+            {calendarLocations.length > 0 && (
+              <div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-medium">Filtrar OTs e horas por local</p>
+                  <p className="text-xs text-muted-foreground">A escolha altera o calendário, as OTs do dia e todas as estatísticas.</p>
+                </div>
+                <LocationFilter
+                  value={locationFilter}
+                  onChange={setLocationFilter}
+                  clientId={selectedCalendarClient.id}
+                  allLabel="Todas as OTs"
+                />
+              </div>
+            )}
+
             {/* Hours Statistics Card */}
             <Card>
               <CardHeader>

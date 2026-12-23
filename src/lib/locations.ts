@@ -33,9 +33,19 @@ export async function fetchAllClientLocations(clientId: string): Promise<ClientL
 
 /** Regra: mostrar equipamentos com location_id = locationId OU location_id IS NULL */
 export function equipmentMatchesLocation(
-  locationId: string | null | undefined,
-  eqLocationId: string | null | undefined
+  equipment: { location_id?: string | null },
+  locationId: string | null | undefined
 ): boolean {
   if (!locationId) return true;
-  return !eqLocationId || eqLocationId === locationId;
+  return !equipment.location_id || equipment.location_id === locationId;
+}
+
+/** Filtro partilhado pelas OTs: "all" inclui todas e "none" só as que não têm local. */
+export function workOrderMatchesLocation(
+  orderLocationId: string | null | undefined,
+  selectedLocation: string
+): boolean {
+  if (selectedLocation === "all") return true;
+  if (selectedLocation === "none") return !orderLocationId;
+  return orderLocationId === selectedLocation;
 }

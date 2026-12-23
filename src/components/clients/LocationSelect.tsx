@@ -27,13 +27,13 @@ export function LocationName({ id }: { id?: string | null }) {
   return location ? <p className="text-sm text-muted-foreground">Local: {location.name}</p> : null;
 }
 
-export function LocationFilter({ value, onChange, clientId }: { value: string; onChange: (id: string) => void; clientId?: string | null }) {
+export function LocationFilter({ value, onChange, clientId, allLabel = "Todos os locais" }: { value: string; onChange: (id: string) => void; clientId?: string | null; allLabel?: string }) {
   const { data: locations = [], error } = useClientLocations(clientId);
   if (error) return <p role="alert">Não foi possível carregar os locais.</p>;
   if (!locations.length) return null;
   return <Select value={value} onValueChange={onChange}>
     <SelectTrigger aria-label="Filtrar por local" className="w-full sm:w-64"><SelectValue /></SelectTrigger>
-    <SelectContent><SelectItem value="all">Todos os locais</SelectItem><SelectItem value="none">Sem local definido</SelectItem>
+    <SelectContent><SelectItem value="all">{allLabel}</SelectItem><SelectItem value="none">Sem local definido</SelectItem>
       {locations.map(l => <SelectItem key={l.id} value={l.id}>{l.name}{!l.active ? " (desativado)" : ""}</SelectItem>)}
     </SelectContent>
   </Select>;
