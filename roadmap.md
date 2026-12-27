@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Import the 256 authorized materials (1774–2029); verified all names/units and active status against the workbook, 1218 total active records, 3 pagination tests, and catalog/OT selector with live catalog data and simulated roles/OT (no OT writes).
+
 - [x] Filter each client’s calendar, daily OTs and hour statistics by all locations, one location or no location; verified with 10 unit tests and a simulated browser check.
 
 - [ ] Add client locations, ownership validation and manager-only conversion.

@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MaterialCatalogSelect } from "@/components/work-orders/MaterialCatalogSelect";
+import { fetchMaterialCatalog } from "@/lib/materialCatalog";
 
 interface Material {
   id: string;
@@ -87,16 +88,11 @@ export function WorkOrderMaterials({ workOrderId, canEdit, currentUserId, isMana
   };
 
   const fetchCatalog = async () => {
-    const { data, error } = await supabase
-      .from("material_catalog")
-      .select("id, name, default_unit, reference")
-      .eq("active", true)
-      .order("name");
-
-    if (error) {
+    try {
+      setCatalog(await fetchMaterialCatalog(true));
+    } catch (error) {
       console.error("Error fetching catalog:", error);
-    } else {
-      setCatalog(data || []);
+      toast({ title: "Erro", description: "Não foi possível carregar o catálogo completo. Tente novamente.", variant: "destructive" });
     }
   };
 

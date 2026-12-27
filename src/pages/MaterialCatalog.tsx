@@ -19,6 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { DataPagination } from "@/components/ui/data-pagination";
 import { matchesSearch } from "@/lib/searchText";
+import { fetchMaterialCatalog } from "@/lib/materialCatalog";
 
 const units = [
   { value: "un", label: "Unidade(s)" },
@@ -65,15 +66,11 @@ export default function MaterialCatalog() {
   }, []);
 
   const fetchItems = async () => {
-    const { data, error } = await supabase
-      .from("material_catalog")
-      .select("*")
-      .order("name");
-
-    if (error) {
+    try {
+      setItems(await fetchMaterialCatalog());
+    } catch (error) {
       console.error("Error fetching catalog:", error);
-    } else {
-      setItems(data || []);
+      toast({ title: "Erro", description: "Não foi possível carregar o catálogo completo. Tente novamente.", variant: "destructive" });
     }
     setLoading(false);
   };
