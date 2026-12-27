@@ -5,6 +5,16 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
+import { PendingUnavailabilityRequests } from "@/components/employees/PendingUnavailabilityRequests";
+import { UNAVAILABILITY_CHANGED, type Unavailability } from "@/lib/unavailability";
+
+const REQUEST = "unavailability_request";
+const requestIdOf = (n: { type: string; payload: any }) => {
+  if (n.type !== REQUEST) return null;
+  let p = n.payload;
+  if (typeof p === "string") { try { p = JSON.parse(p); } catch { p = null; } }
+  return (p?.request_id as string) ?? null;
+};
 
 interface Notification {
   id: string;
@@ -18,28 +28,26 @@ interface Notification {
 export function Notifications() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  // Day-block requests referenced by the shown notices, keyed by request id.
+  const [requests, setRequests] = useState<Record<string, Unavailability>>({});
   const navigate = useNavigate();
 
   useEffect(() => {
     fetchNotifications();
     
     // Subscribe to new notifications
+    const reload = () => { fetchNotifications(); };
     const channel = supabase
-      .channel("notifications")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-        },
-        () => {
-          fetchNotifications();
-        }
-      )
+      .channel(`notifications-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, reload)
+      .on("postgres_changes", { event: "*", schema: "public", table: "profile_unavailabilities" }, reload)
       .subscribe();
+    window.addEventListener(UNAVAILABILITY_CHANGED, reload);
+    window.addEventListener("focus", reload);
 
     return () => {
+      window.removeEventListener(UNAVAILABILITY_CHANGED, reload);
+      window.removeEventListener("focus", reload);
       supabase.removeChannel(channel);
     };
   }, []);
@@ -55,10 +63,32 @@ export function Notifications() {
       .order("created_at", { ascending: false })
       .limit(5);
 
-    if (data) {
-      setNotifications(data);
-      setUnreadCount(data.filter(n => n.status === "queued").length);
+    if (!data) return;
+
+    // Requests still waiting for a decision stay pinned on top, outside the 5 most recent.
+    const cols = "id, user_id, start_date, end_date, reason, notes, status, review_note";
+    const { data: pendingRows } = await supabase.from("profile_unavailabilities")
+      .select(cols).eq("status", "pending").order("start_date", { ascending: true }).limit(200);
+    const pendingIds = (pendingRows ?? []).map((r) => r.id);
+    let pinned: Notification[] = [];
+    if (pendingIds.length) {
+      const { data: notices } = await supabase.from("notifications").select("*")
+        .eq("user_id", user.id).eq("type", REQUEST)
+        .in("payload->>request_id", pendingIds)
+        .order("created_at", { ascending: false });
+      pinned = (notices ?? []) as Notification[];
     }
+    const rest = (data as Notification[]).filter((n) => !pinned.some((p) => p.id === n.id));
+    const byId: Record<string, Unavailability> = Object.fromEntries((pendingRows ?? []).map((r) => [r.id, r as Unavailability]));
+    const decidedIds = rest.map(requestIdOf).filter((id): id is string => !!id && !byId[id]);
+    if (decidedIds.length) {
+      const { data: decided } = await supabase.from("profile_unavailabilities").select(cols).in("id", decidedIds);
+      (decided ?? []).forEach((r) => { byId[r.id] = r as Unavailability; });
+    }
+    const list = [...pinned, ...rest];
+    setRequests(byId);
+    setNotifications(list);
+    setUnreadCount(list.filter(n => n.status === "queued").length);
   };
 
   const markAsRead = async (notificationId: string) => {
@@ -106,6 +136,7 @@ export function Notifications() {
         <div className="space-y-3">
           {notifications.map((notification) => {
             const payload = getPayload(notification.payload);
+            const request = requests[requestIdOf(notification) ?? ""];
             return (
               <div
                 key={notification.id}
@@ -126,6 +157,14 @@ export function Notifications() {
                   <p className="text-xs text-muted-foreground">
                     {new Date(notification.created_at).toLocaleString("pt-PT")}
                   </p>
+                  {request?.status === "pending" && (
+                    <div className="pt-1" onClick={(e) => e.stopPropagation()}>
+                      <PendingUnavailabilityRequests requests={[request]} nameOf={() => undefined}
+                        onChanged={() => markAsRead(notification.id)} />
+                    </div>
+                  )}
+                  {request?.status === "approved" && <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Aprovado</Badge>}
+                  {request?.status === "rejected" && <Badge variant="destructive">Recusado</Badge>}
                 </div>
                 {notification.status === "queued" && (
                   <Button

@@ -3,6 +3,7 @@ import { ManagerUnavailabilityRequests } from "@/components/employees/ManagerUna
 import { useBlockedLookup } from "@/hooks/useBlockedOn";
 import { checkBlockedTechs } from "@/lib/unavailability";
 import { reasonInfo, findBlock, toDay as toDayKey } from "@/lib/unavailability";
+import { Notifications } from "@/components/Notifications";
 import { ContractDecisions } from "@/components/contracts/ContractDecisions";
 import { formatDate, formatDateTime } from "@/lib/formatDate";
 import { useState, useEffect } from "react";
@@ -1086,6 +1087,8 @@ export default function ManagerDashboard() {
         <ManagerUnavailabilityRequests />
 
         <ContractDecisions />
+
+        <Notifications />
 
         {/* KPI Strip — most important glance metrics */}
         <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-8">

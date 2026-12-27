@@ -1,3 +1,4 @@
+import { ManagerUnavailabilityRequests } from "@/components/employees/ManagerUnavailabilityRequests";
 import { MyUnavailabilityRequests } from "@/components/employees/MyUnavailabilityRequests";
 import { useUnavailabilities } from "@/hooks/useUnavailabilities";
 import { reasonInfo, toDay as toDayKey } from "@/lib/unavailability";
@@ -636,6 +637,7 @@ export default function EmployeeDashboard() {
     <DashboardLayout title="Dashboard do Funcionário">
       <div className="space-y-6">
         <EmployeeMissingMaterial />
+        <ManagerUnavailabilityRequests managerOnly />
         <MyUnavailabilityRequests />
         {/* Stats Cards */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
