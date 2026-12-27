@@ -13,7 +13,7 @@ export interface ClientLocation {
 export async function fetchClientLocations(clientId: string): Promise<ClientLocation[]> {
   if (!clientId) return [];
   const { data } = await supabase
-    .from("client_locations" as any)
+    .from("client_locations")
     .select("id, client_id, name, address, notes, active, created_at")
     .eq("client_id", clientId)
     .eq("active", true)
@@ -24,7 +24,7 @@ export async function fetchClientLocations(clientId: string): Promise<ClientLoca
 export async function fetchAllClientLocations(clientId: string): Promise<ClientLocation[]> {
   if (!clientId) return [];
   const { data } = await supabase
-    .from("client_locations" as any)
+    .from("client_locations")
     .select("id, client_id, name, address, notes, active, created_at")
     .eq("client_id", clientId)
     .order("name");

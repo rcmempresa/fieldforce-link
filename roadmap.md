@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Filter each client’s calendar, daily OTs and hour statistics by all locations, one location or no location; verified with 10 unit tests and a simulated browser check.
+
 - [ ] Add client locations, ownership validation and manager-only conversion.
 - [ ] Wire location selection, filtering and display into OTs, equipment, calendars, PDFs and notifications; update the digital assistant.
 - [ ] Transfer the four confirmed clients to Grupo Sousa and verify data, permissions, tests and screens.

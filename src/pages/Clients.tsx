@@ -28,9 +28,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Calendar } from "@/components/ui/calendar";
 import { format, isSameDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfDay, endOfDay, subMonths, addMonths, isSameMonth } from "date-fns";
 import { pt } from "date-fns/locale";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { formatHours, formatHoursDetailed } from "@/lib/formatHours";
-import { computeClientHoursStats, type ClientHoursEntry, type ClientHoursWorkOrder } from "@/lib/clientHours";
+import { computeClientHoursStats, type ClientHoursEntry } from "@/lib/clientHours";
 import { entryRegime } from "@/lib/workRegime";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -94,15 +95,17 @@ export default function Clients() {
   const [selectedEquipment, setSelectedEquipment] = useState<Equipment | null>(null);
   const [currentClientId, setCurrentClientId] = useState<string | null>(null);
   const [selectedCalendarClient, setSelectedCalendarClient] = useState<Client | null>(null);
-  const [calendarOrders, setCalendarOrders] = useState<WorkOrder[]>([]);
-  const [hourOrders, setHourOrders] = useState<Array<ClientHoursWorkOrder & { location_id?: string | null }>>([]);
-  const [hourEntries, setHourEntries] = useState<ClientHoursEntry[]>([]);
-  const [locationFilter, setLocationFilter] = useState("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const locationFilter = searchParams.get("local") || "all";
+  const setLocationFilter = (value: string) => setSearchParams((previous) => {
+    const next = new URLSearchParams(previous);
+    if (value === "all") next.delete("local"); else next.set("local", value);
+    return next;
+  });
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [isManager, setIsManager] = useState(false);
-  const [loadingHours, setLoadingHours] = useState(false);
   const [equipmentSearch, setEquipmentSearch] = useState<Record<string, string>>({});
   const [locationsDialogOpen, setLocationsDialogOpen] = useState(false);
   const [locationsClient, setLocationsClient] = useState<Client | null>(null);
@@ -113,18 +116,46 @@ export default function Clients() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const calendarSectionRef = useRef<HTMLDivElement | null>(null);
-  const { data: calendarLocations = [] } = useClientLocations(selectedCalendarClient?.id);
+  const { data: calendarLocations = [], error: locationsError } = useClientLocations(selectedCalendarClient?.id);
+  const { data: calendarData, isLoading: loadingHours, error: calendarError } = useQuery({
+    queryKey: ["client-calendar-hours", selectedCalendarClient?.id],
+    enabled: !!selectedCalendarClient,
+    queryFn: async () => {
+      const orders: WorkOrder[] = [];
+      for (let offset = 0; ; ) {
+        const { data, error } = await supabase.from("work_orders")
+          .select("id, reference, title, status, priority, scheduled_date, total_hours, location_id")
+          .eq("client_id", selectedCalendarClient!.id).order("id").range(offset, offset + 499);
+        if (error) throw error;
+        if (!data?.length) break;
+        orders.push(...data);
+        offset += data.length;
+      }
+      const entries: ClientHoursEntry[] = [];
+      const ids = orders.map((order) => order.id);
+      for (let i = 0; i < ids.length; i += 100) {
+        for (let offset = 0; ; ) {
+          const { data, error } = await supabase.from("time_entries")
+            .select("id, duration_hours, work_order_id, start_time, work_regime")
+            .in("work_order_id", ids.slice(i, i + 100)).order("id").range(offset, offset + 499);
+          if (error) throw error;
+          if (!data?.length) break;
+          entries.push(...data);
+          offset += data.length;
+        }
+      }
+      return { orders, entries };
+    },
+  });
+  const calendarOrders = calendarData?.orders || [];
+  const hourEntries = calendarData?.entries || [];
   const filteredCalendarOrders = useMemo(
     () => calendarOrders.filter((order) => workOrderMatchesLocation(order.location_id, locationFilter)),
     [calendarOrders, locationFilter]
   );
-  const filteredHourOrders = useMemo(
-    () => hourOrders.filter((order) => workOrderMatchesLocation(order.location_id, locationFilter)),
-    [hourOrders, locationFilter]
-  );
   const hoursStats = useMemo(
-    () => selectedCalendarClient ? computeClientHoursStats(filteredHourOrders, hourEntries) : null,
-    [selectedCalendarClient, filteredHourOrders, hourEntries]
+    () => selectedCalendarClient ? computeClientHoursStats(filteredCalendarOrders, hourEntries) : null,
+    [selectedCalendarClient, filteredCalendarOrders, hourEntries]
   );
 
   useEffect(() => {
@@ -358,77 +389,6 @@ export default function Clients() {
     }
   };
 
-  const fetchClientOrders = async (clientId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('work_orders')
-        .select('id, reference, title, status, priority, scheduled_date, total_hours, location_id')
-        .eq('client_id', clientId)
-        .order('scheduled_date', { ascending: true });
-
-      if (error) throw error;
-
-      setCalendarOrders(data || []);
-    } catch (error) {
-      console.error('Error fetching client orders:', error);
-      toast({
-        title: "Erro",
-        description: "Não foi possível carregar as ordens de trabalho",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const fetchClientHours = async (clientId: string) => {
-    setLoadingHours(true);
-    setHourOrders([]);
-    setHourEntries([]);
-    try {
-      // Get all work orders for this client with scheduled_date
-      const { data: workOrders, error: woError } = await supabase
-        .from('work_orders')
-        .select('id, reference, title, scheduled_date, total_hours, location_id')
-        .eq('client_id', clientId);
-
-      if (woError) throw woError;
-
-      if (!workOrders || workOrders.length === 0) return;
-
-      const workOrderIds = workOrders.map(wo => wo.id);
-
-      // Todas as sessões dessas OTs, paginadas (a API corta a 1000 linhas por pedido)
-      const timeEntries: ClientHoursEntry[] = [];
-      for (let i = 0; i < workOrderIds.length; i += 100) {
-        const chunk = workOrderIds.slice(i, i + 100);
-        for (let from = 0; ; from += 1000) {
-          const { data: page, error: teError } = await supabase
-            .from('time_entries')
-            .select('id, duration_hours, work_order_id, start_time, work_regime')
-            .in('work_order_id', chunk)
-            .order('id')
-            .range(from, from + 999);
-          if (teError) throw teError;
-          timeEntries.push(...(page || []));
-          if (!page || page.length < 1000) break;
-        }
-      }
-
-      setHourOrders(workOrders);
-      setHourEntries(timeEntries);
-    } catch (error) {
-      console.error('Error fetching client hours:', error);
-      setHourOrders([]);
-      setHourEntries([]);
-      toast({
-        title: "Erro",
-        description: "Não foi possível carregar as horas trabalhadas",
-        variant: "destructive",
-      });
-    } finally {
-      setLoadingHours(false);
-    }
-  };
-
   const getStatusColor = (status: string) => {
     switch (status) {
       case "awaiting_approval":
@@ -485,8 +445,6 @@ export default function Clients() {
   const handleViewClientCalendar = (client: Client) => {
     setLocationFilter("all");
     setSelectedCalendarClient(client);
-    fetchClientOrders(client.id);
-    fetchClientHours(client.id);
   };
 
   return (
@@ -898,6 +856,8 @@ export default function Clients() {
                 Fechar
               </Button>
             </div>
+            {locationsError && <p role="alert" className="text-destructive">Não foi possível carregar os locais.</p>}
+            {calendarError && <p role="alert" className="text-destructive">Não foi possível carregar as OTs e as horas deste cliente. Tente novamente.</p>}
             {calendarLocations.length > 0 && (
               <div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -924,7 +884,7 @@ export default function Clients() {
               <CardContent>
                 {loadingHours ? (
                   <p className="text-center text-muted-foreground py-4">A carregar...</p>
-                ) : hoursStats ? (
+                ) : !calendarError && hoursStats ? (
                   <Tabs defaultValue="summary" className="w-full">
                     <TabsList className="grid w-full grid-cols-3">
                       <TabsTrigger value="summary">Resumo</TabsTrigger>
@@ -1095,7 +1055,11 @@ export default function Clients() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {getOrdersForDate(selectedDate).length === 0 ? (
+                  {loadingHours ? (
+                    <p className="text-center text-muted-foreground py-8">A carregar...</p>
+                  ) : calendarError ? (
+                    <p className="text-center text-destructive py-8">Não foi possível carregar as OTs.</p>
+                  ) : getOrdersForDate(selectedDate).length === 0 ? (
                     <p className="text-center text-muted-foreground py-8">
                       Nenhuma ordem de trabalho agendada para este dia
                     </p>

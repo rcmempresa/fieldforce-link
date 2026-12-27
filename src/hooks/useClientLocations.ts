@@ -8,7 +8,7 @@ export function useClientLocations(clientId?: string | null) {
     queryFn: async () => {
       const rows: ClientLocation[] = [];
       for (let offset = 0; ; ) {
-        let query = supabase.from("client_locations").select("id, client_id, name, address, notes, active").order("name").order("id").range(offset, offset + 499);
+        let query = supabase.from("client_locations").select("id, client_id, name, address, notes, active, created_at").order("name").order("id").range(offset, offset + 499);
         if (clientId) query = query.eq("client_id", clientId);
         const { data, error } = await query;
         if (error) throw error;
